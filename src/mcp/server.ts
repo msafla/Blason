@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { defaultDataDir } from '../server/config';
+import { APP_VERSION } from '../shared/version';
 import { BackendClient } from './backend-client';
 import { registerCodeMode } from './code-mode/register';
 import { AdapterLimiter } from './rate-limit';
@@ -13,7 +14,7 @@ const dataDir = envDataDir && envDataDir.trim() !== '' ? envDataDir : defaultDat
 const mode = (process.env.BLASON_MCP_MODE ?? 'code').trim() || 'code';
 if (mode !== 'code') {
   process.stderr.write(
-    `BLASON_MCP_MODE=${JSON.stringify(mode.slice(0, 40))} is no longer supported: the MCP server always runs in Code Mode. Remove the variable.\n`,
+    `BLASON_MCP_MODE=${JSON.stringify(mode.slice(0, 40))} is not supported: the MCP server always runs in Code Mode. Remove the variable.\n`,
   );
   process.exit(2);
 }
@@ -22,7 +23,7 @@ const client = new BackendClient(dataDir);
 const limiter = new AdapterLimiter();
 
 serveStdio(() => {
-  const server = new McpServer({ name: 'blason', version: '1.2.0' });
+  const server = new McpServer({ name: 'blason', version: APP_VERSION });
   registerCodeMode(server, client, limiter, client.policy());
   return server;
 });

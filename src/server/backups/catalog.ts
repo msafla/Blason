@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
   existsSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -11,23 +11,9 @@ import {
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import type { BackupDto } from '../../shared/schemas';
-import { CURRENT_SCHEMA_VERSION } from '../db/migrate';
 import { ensurePrivateDir } from '../storage/paths';
 
-export type BackupReason =
-  | 'manual'
-  | 'pre_import'
-  | 'pre_schedule_change'
-  | 'pre_archive'
-  | 'pre_restore';
-
-export const BACKUP_REASONS: BackupReason[] = [
-  'manual',
-  'pre_import',
-  'pre_schedule_change',
-  'pre_archive',
-  'pre_restore',
-];
+export type BackupReason = BackupDto['reason'];
 
 export type BackupManifest = {
   format_version: 1;
@@ -126,12 +112,6 @@ export function verifySqliteFile(path: string): number {
     return db.pragma('user_version', { simple: true }) as number;
   } finally {
     db.close();
-  }
-}
-
-export function assertSchemaSupported(schemaVersion: number): void {
-  if (schemaVersion > CURRENT_SCHEMA_VERSION) {
-    throw new Error('schema_too_new');
   }
 }
 

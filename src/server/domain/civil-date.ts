@@ -18,31 +18,18 @@ export function formatCivilDate(parts: CivilDateParts): CivilDate {
   ).padStart(2, '0')}`;
 }
 
-/** Adds whole months, keeping the original day and clamping to the target month. */
-export function addMonthsClamped(date: CivilDate, months: number): CivilDate {
+/** Days since 1970-01-01, from calendar arithmetic only (no zone, no DST). */
+function dayNumber(date: CivilDate): number {
   const parts = parseCivilDate(date);
   if (!parts) throw new Error('invalid_date');
-  const total = parts.year * 12 + (parts.month - 1) + months;
-  const year = Math.floor(total / 12);
-  const month = (total % 12) + 1;
-  const day = Math.min(parts.day, daysInMonth(year, month));
-  return formatCivilDate({ year, month, day });
+  return Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000;
 }
 
-export function compareCivilDate(a: CivilDate, b: CivilDate): number {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
+/** Whole days from `b` to `a`: positive when `a` is later. */
+export function diffDays(a: CivilDate, b: CivilDate): number {
+  return dayNumber(a) - dayNumber(b);
 }
 
-export function yearOf(date: CivilDate): number {
-  return Number(date.slice(0, 4));
-}
-
-/** Maps a civil date to another year by month/day, 29/02 -> 28/02 when needed. */
-export function translateCivilDate(date: CivilDate, targetYear: number): CivilDate {
-  const parts = parseCivilDate(date);
-  if (!parts) throw new Error('invalid_date');
-  const day = Math.min(parts.day, daysInMonth(targetYear, parts.month));
-  return formatCivilDate({ year: targetYear, month: parts.month, day });
+export function addDays(date: CivilDate, days: number): CivilDate {
+  return new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
 }

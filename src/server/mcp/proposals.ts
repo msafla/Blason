@@ -1,481 +1,492 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
-import { MAX_PENDING_PROPOSALS, PREVIEW_TTL_MS } from '../../shared/limits';
-import { ControlMetadataSchema } from '../../shared/schemas';
+import type Database from 'better-sqlite3';
+import { z } from 'zod';
+import { MAX_BATCH_ITEMS, MAX_PENDING_PROPOSALS, PROPOSAL_TTL_MS } from '../../shared/limits';
+import { type Page, type ProposalDto, requiredText } from '../../shared/schemas';
 import { runWithPrivateContext } from '../context';
-import { controlInPlan, occurrenceInPlan, planInScope } from '../db/scoping';
-import { clausesForControl } from '../domain/clauses';
-import { metadataOf, rowToSchedule } from '../domain/controls';
-import { toPlanDto } from '../domain/plans';
-import { toRealizationDto } from '../domain/realizations';
-import { generateDates } from '../domain/schedule';
-import { createSchedulePreview } from '../domain/schedule-preview';
-import { AppError, parseInput } from '../http/errors';
+import { withRegistryMutation } from '../db/database';
+import { AppError, parseGuarded } from '../http/errors';
 import type { Runtime } from '../runtime';
-import type { WriteTool } from './policy';
-import { WRITE_ARGUMENTS } from './write-arguments';
+import { type Executed, execute } from './apply';
+import { BATCH, isEnabled, isWrite, WRITE_OPERATIONS, type WriteName } from './operations';
+import { effectivePolicy } from './policy-store';
 
-export type { WriteTool } from './policy';
-
-type Route = { method: 'POST' | 'PATCH' | 'PUT'; url: string };
-
-export type ProposalRow = {
+type State = ProposalDto['state'];
+type ProposalRow = {
   id: string;
-  plan_id: string | null;
-  tool: WriteTool;
-  normalized_arguments_json: string;
-  diff_json: string;
-  route_json: string | null;
-  base_plan_revision: number;
-  arguments_hash: string;
-  engine_epoch: string;
-  state: 'pending' | 'applied' | 'rejected' | 'expired';
+  tool: string;
+  summary: string;
+  state: State;
   expires_at: string;
-  result_json: string | null;
   created_at: string;
-  updated_at: string;
 };
-
-export type ProposalDto = {
-  id: string;
-  tool: WriteTool;
-  plan_id: string | null;
+type ItemRow = {
+  proposal_id: string;
+  item_no: number;
+  operation: WriteName;
+  payload_json: string;
+  diff_json: string;
   target_id: string | null;
-  state: ProposalRow['state'];
-  expires_at: string;
-  diff: { before: unknown; after: unknown };
-  result: unknown | null;
+  base_revision: number | null;
+  state: 'pending' | 'applied' | 'rejected' | 'stale';
+  result_json: string | null;
 };
+type Diff = { before: unknown; after: unknown; depends_on: number[] };
+type Line = { operation: WriteName; input: Record<string, unknown> };
 
-const Args = WRITE_ARGUMENTS;
+export const BatchSchema = z
+  .object({
+    summary: requiredText(300),
+    items: z
+      .array(z.object({ operation: z.string().max(64), input: z.unknown() }).strict())
+      .min(1)
+      .max(MAX_BATCH_ITEMS),
+  })
+  .strict();
 
-function hash(value: unknown): string {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+function itemsOf(db: Database.Database, id: string): ItemRow[] {
+  return db
+    .prepare('SELECT * FROM mcp_proposal_items WHERE proposal_id = ? ORDER BY item_no')
+    .all(id) as ItemRow[];
 }
 
-function toDto(row: ProposalRow): ProposalDto {
-  const diff = JSON.parse(row.diff_json) as {
-    before: unknown;
-    after: unknown;
-    target_id?: string | null;
-  };
+function toDto(rt: Runtime, row: ProposalRow): ProposalDto {
   return {
     id: row.id,
     tool: row.tool,
-    plan_id: row.plan_id,
-    target_id: diff.target_id ?? null,
-    state: row.state,
+    summary: row.summary,
+    // Read before the daily clean-up: an old proposal is already expired.
+    state: row.state === 'pending' && row.expires_at <= rt.clock.nowUtc() ? 'expired' : row.state,
     expires_at: row.expires_at,
-    diff: { before: diff.before, after: diff.after },
-    result: row.result_json ? (JSON.parse(row.result_json) as unknown) : null,
+    created_at: row.created_at,
+    items: itemsOf(rt.db.db, row.id).map((item) => {
+      const diff = JSON.parse(item.diff_json) as Diff;
+      return {
+        item_no: item.item_no,
+        operation: item.operation,
+        state: item.state,
+        target_id: item.target_id,
+        depends_on: diff.depends_on,
+        before: diff.before,
+        after: diff.after,
+        result: item.result_json ? (JSON.parse(item.result_json) as unknown) : null,
+      };
+    }),
   };
 }
 
-type Prepared = {
-  planId: string | null;
-  payload: unknown;
-  targetId: string | null;
-  diff: { before: unknown; after: unknown };
-  route: Route;
-};
-
-const controlUrl = (planId: string, controlId: string) =>
-  `/api/plans/${planId}/controls/${controlId}`;
-
-/** Validates the arguments, computes the before/after diff and the exact route to apply. */
-function prepare(runtime: Runtime, tool: WriteTool, args: unknown): Prepared {
-  const db = runtime.db.db;
-  switch (tool) {
-    case 'create_plan': {
-      const input = parseInput(Args.create_plan, args);
-      if (db.prepare('SELECT 1 FROM plans WHERE year = ?').get(input.year)) {
-        throw new AppError(409, 'year_exists', 'A plan already exists for this year');
-      }
-      return {
-        planId: null,
-        payload: input,
-        targetId: null,
-        diff: { before: null, after: input },
-        route: { method: 'POST', url: '/api/plans' },
-      };
-    }
-    case 'update_plan': {
-      const parsed = parseInput(Args.update_plan, args);
-      const before = toPlanDto(planInScope(db, parsed.plan_id));
-      return {
-        planId: parsed.plan_id,
-        payload: parsed.input,
-        targetId: parsed.plan_id,
-        diff: {
-          before: { name: before.name, perimeter: before.perimeter },
-          after: { name: before.name, perimeter: before.perimeter, ...parsed.input },
-        },
-        route: { method: 'PATCH', url: `/api/plans/${parsed.plan_id}` },
-      };
-    }
-    case 'clone_plan': {
-      const parsed = parseInput(Args.clone_plan, args);
-      const plan = planInScope(db, parsed.plan_id);
-      if (db.prepare('SELECT 1 FROM plans WHERE year = ?').get(plan.year + 1)) {
-        throw new AppError(409, 'year_exists', 'A plan already exists for the next year');
-      }
-      const controls = (
-        db
-          .prepare("SELECT COUNT(*) AS n FROM controls WHERE plan_id = ? AND status = 'active'")
-          .get(parsed.plan_id) as { n: number }
-      ).n;
-      return {
-        planId: parsed.plan_id,
-        payload: {},
-        targetId: parsed.plan_id,
-        diff: {
-          before: { year: plan.year, name: plan.name },
-          after: { year: plan.year + 1, active_controls_copied: controls },
-        },
-        route: { method: 'POST', url: `/api/plans/${parsed.plan_id}/clone` },
-      };
-    }
-    case 'create_control': {
-      const parsed = parseInput(Args.create_control, args);
-      const plan = planInScope(db, parsed.plan_id);
-      const dates = generateDates(plan.year, parsed.input.schedule, {
-        active_from: parsed.input.active_from,
-        active_to: parsed.input.active_to,
-      });
-      return {
-        planId: parsed.plan_id,
-        payload: parsed.input,
-        targetId: null,
-        diff: {
-          before: null,
-          after: {
-            definition: parsed.input,
-            calendar: {
-              count: dates.length,
-              sample: dates.slice(0, 100),
-              truncated: dates.length > 100,
-            },
-          },
-        },
-        route: { method: 'POST', url: `/api/plans/${parsed.plan_id}/controls` },
-      };
-    }
-    case 'duplicate_control': {
-      const parsed = parseInput(Args.duplicate_control, args);
-      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
-      return {
-        planId: parsed.plan_id,
-        payload: { new_code: parsed.new_code },
-        targetId: parsed.control_id,
-        diff: {
-          before: { code: control.code, title: control.title },
-          after: { code: parsed.new_code, title: control.title },
-        },
-        route: {
-          method: 'POST',
-          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/duplicate`,
-        },
-      };
-    }
-    case 'update_control_metadata': {
-      const parsed = parseInput(Args.update_control_metadata, args);
-      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
-      if (control.status === 'archived') {
-        throw new AppError(409, 'control_archived', 'Archived control cannot be edited');
-      }
-      const before = metadataOf(db, control);
-      const merged = parseInput(ControlMetadataSchema, { ...before, ...parsed.input });
-      return {
-        planId: parsed.plan_id,
-        payload: merged,
-        targetId: parsed.control_id,
-        diff: { before, after: merged },
-        route: { method: 'PATCH', url: controlUrl(parsed.plan_id, parsed.control_id) },
-      };
-    }
-    case 'change_schedule': {
-      const parsed = parseInput(Args.change_schedule, args);
-      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
-      // The same preview a person gets in the UI; the proposal applies it.
-      const preview = createSchedulePreview(
-        runtime,
-        parsed.plan_id,
-        parsed.control_id,
-        parsed.input,
-        'mcp',
-      );
-      return {
-        planId: parsed.plan_id,
-        payload: { preview_id: preview.preview_id },
-        targetId: parsed.control_id,
-        diff: {
-          before: {
-            schedule: rowToSchedule(control),
-            active_from: control.active_from,
-            active_to: control.active_to,
-          },
-          after: { ...parsed.input, counts: preview.counts, sample: preview.sample },
-        },
-        route: {
-          method: 'POST',
-          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/schedule-apply`,
-        },
-      };
-    }
-    case 'archive_control': {
-      const parsed = parseInput(Args.archive_control, args);
-      const control = controlInPlan(db, parsed.plan_id, parsed.control_id);
-      if (control.status === 'archived') {
-        throw new AppError(409, 'control_archived', 'Control already archived');
-      }
-      const superseded = (
-        db
-          .prepare(
-            `SELECT COUNT(*) AS n FROM occurrences
-              WHERE control_id = ? AND state = 'open' AND occurrence_date >= ?`,
-          )
-          .get(parsed.control_id, parsed.effective_date) as { n: number }
-      ).n;
-      return {
-        planId: parsed.plan_id,
-        payload: { effective_date: parsed.effective_date },
-        targetId: parsed.control_id,
-        diff: {
-          before: { code: control.code, status: control.status },
-          after: {
-            code: control.code,
-            status: 'archived',
-            effective_date: parsed.effective_date,
-            open_occurrences_superseded: superseded,
-          },
-        },
-        route: {
-          method: 'POST',
-          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/archive`,
-        },
-      };
-    }
-    case 'set_control_clauses': {
-      const parsed = parseInput(Args.set_control_clauses, args);
-      controlInPlan(db, parsed.plan_id, parsed.control_id);
-      return {
-        planId: parsed.plan_id,
-        payload: { clause_ids: parsed.clause_ids },
-        targetId: parsed.control_id,
-        diff: {
-          before: { clause_ids: clausesForControl(db, parsed.control_id) },
-          after: { clause_ids: parsed.clause_ids },
-        },
-        route: {
-          method: 'PUT',
-          url: `${controlUrl(parsed.plan_id, parsed.control_id)}/clauses`,
-        },
-      };
-    }
-    case 'create_clause': {
-      const input = parseInput(Args.create_clause, args);
-      return {
-        planId: null,
-        payload: input,
-        targetId: null,
-        diff: { before: null, after: input },
-        route: { method: 'POST', url: '/api/clauses' },
-      };
-    }
-    case 'set_occurrence': {
-      const parsed = parseInput(Args.set_occurrence, args);
-      const occurrence = occurrenceInPlan(db, parsed.plan_id, parsed.occurrence_id);
-      if (occurrence.state === 'superseded') {
-        throw new AppError(409, 'occurrence_superseded', 'Superseded occurrence cannot be filled');
-      }
-      if (parsed.input.completed_date > runtime.clock.todayParis()) {
-        throw new AppError(422, 'completed_date_in_future', 'Completed date is in the future');
-      }
-      const existing = db
-        .prepare('SELECT * FROM realizations WHERE occurrence_id = ?')
-        .get(parsed.occurrence_id) as Parameters<typeof toRealizationDto>[0] | undefined;
-      return {
-        planId: parsed.plan_id,
-        payload: parsed.input,
-        targetId: parsed.occurrence_id,
-        diff: {
-          before: existing ? toRealizationDto(existing) : null,
-          after: parsed.input,
-        },
-        route: {
-          method: 'PUT',
-          url: `/api/plans/${parsed.plan_id}/occurrences/${parsed.occurrence_id}/status`,
-        },
-      };
-    }
-  }
-}
-
-export function createProposal(runtime: Runtime, tool: WriteTool, args: unknown): ProposalDto {
-  const prepared = prepare(runtime, tool, args);
-  const revision = prepared.planId ? planInScope(runtime.db.db, prepared.planId).data_revision : 0;
-  const argumentsHash = hash(prepared.payload);
-  const route = JSON.stringify(prepared.route);
-
-  const duplicate = runtime.db.db
-    .prepare(
-      `SELECT * FROM mcp_proposals
-        WHERE tool = ? AND plan_id IS ? AND arguments_hash = ? AND route_json = ?
-          AND base_plan_revision = ? AND engine_epoch = ? AND state = 'pending'`,
-    )
-    .get(tool, prepared.planId, argumentsHash, route, revision, runtime.engineEpoch) as
+function rowOf(rt: Runtime, id: string): ProposalRow {
+  const row = rt.db.db.prepare('SELECT * FROM mcp_proposals WHERE id = ?').get(id) as
     | ProposalRow
     | undefined;
-  if (duplicate) return toDto(duplicate);
-
-  const pending = (
-    runtime.db.db
-      .prepare("SELECT COUNT(*) AS n FROM mcp_proposals WHERE state = 'pending'")
-      .get() as { n: number }
-  ).n;
-  if (pending >= MAX_PENDING_PROPOSALS) {
-    throw new AppError(429, 'proposal_quota_exceeded', 'Too many pending proposals');
-  }
-
-  const id = randomUUID();
-  const now = runtime.clock.nowUtc();
-  const expiresAt = new Date(Date.parse(now) + PREVIEW_TTL_MS).toISOString();
-  runtime.db.db
-    .prepare(
-      `INSERT INTO mcp_proposals
-         (id, plan_id, tool, normalized_arguments_json, diff_json, route_json, base_plan_revision,
-          arguments_hash, engine_epoch, state, expires_at, result_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL, ?, ?)`,
-    )
-    .run(
-      id,
-      prepared.planId,
-      tool,
-      JSON.stringify(prepared.payload),
-      JSON.stringify({ ...prepared.diff, target_id: prepared.targetId }),
-      route,
-      revision,
-      argumentsHash,
-      runtime.engineEpoch,
-      expiresAt,
-      now,
-      now,
-    );
-  return toDto(getProposalRow(runtime, id));
-}
-
-function getProposalRow(runtime: Runtime, id: string): ProposalRow {
-  const row = runtime.db.db.prepare('SELECT * FROM mcp_proposals WHERE id = ?').get(id) as
-    | ProposalRow
-    | undefined;
-  if (!row) throw new AppError(404, 'not_found', 'Proposal not found');
+  if (!row) throw new AppError(404, 'not_found', 'No such proposal');
   return row;
 }
 
-export function getProposal(runtime: Runtime, id: string): ProposalDto {
-  return toDto(getProposalRow(runtime, id));
-}
+export const getProposal = (rt: Runtime, id: string): ProposalDto => toDto(rt, rowOf(rt, id));
 
 export function listProposals(
-  runtime: Runtime,
-  page: number,
-  pageSize: number,
-): { items: ProposalDto[]; page: number; page_size: number; total: number } {
+  rt: Runtime,
+  query: { page: number; page_size: number; state?: State | undefined },
+): Page<ProposalDto> {
+  const { db } = rt.db;
+  const now = rt.clock.nowUtc();
+  const where = `WHERE @state IS NULL
+    OR (CASE WHEN state = 'pending' AND expires_at <= @now THEN 'expired' ELSE state END) = @state`;
+  const params = { state: query.state ?? null, now };
   const total = (
-    runtime.db.db.prepare('SELECT COUNT(*) AS n FROM mcp_proposals').get() as { n: number }
+    db.prepare(`SELECT COUNT(*) AS n FROM mcp_proposals ${where}`).get(params) as { n: number }
   ).n;
-  const rows = runtime.db.db
-    .prepare('SELECT * FROM mcp_proposals ORDER BY created_at DESC, id LIMIT ? OFFSET ?')
-    .all(pageSize, (page - 1) * pageSize) as ProposalRow[];
-  return { items: rows.map(toDto), page, page_size: pageSize, total };
+  const rows = db
+    .prepare(
+      `SELECT * FROM mcp_proposals ${where} ORDER BY created_at DESC, rowid DESC LIMIT @limit OFFSET @offset`,
+    )
+    .all({
+      ...params,
+      limit: query.page_size,
+      offset: (query.page - 1) * query.page_size,
+    }) as ProposalRow[];
+  return {
+    items: rows.map((row) => toDto(rt, row)),
+    page: query.page,
+    page_size: query.page_size,
+    total,
+  };
 }
 
-export function rejectProposal(runtime: Runtime, id: string): ProposalDto {
-  const row = getProposalRow(runtime, id);
-  if (row.state === 'pending') {
-    runtime.db.db
-      .prepare("UPDATE mcp_proposals SET state = 'rejected', updated_at = ? WHERE id = ?")
-      .run(runtime.clock.nowUtc(), id);
-  }
-  return toDto(getProposalRow(runtime, id));
+export function countPending(rt: Runtime): number {
+  return (
+    rt.db.db
+      .prepare("SELECT COUNT(*) AS n FROM mcp_proposals WHERE state = 'pending' AND expires_at > ?")
+      .get(rt.clock.nowUtc()) as { n: number }
+  ).n;
 }
 
-/** Route of a proposal; rows written before schema 5 carry no route_json. */
-function targetRoute(row: ProposalRow): Route {
-  if (row.route_json) return JSON.parse(row.route_json) as Route;
-  const diff = JSON.parse(row.diff_json) as { target_id?: string | null };
-  const targetId = diff.target_id ?? '';
-  if (row.tool === 'create_control') {
-    return { method: 'POST', url: `/api/plans/${row.plan_id}/controls` };
-  }
-  if (row.tool === 'update_control_metadata') {
-    return { method: 'PATCH', url: `/api/plans/${row.plan_id}/controls/${targetId}` };
-  }
-  return { method: 'PUT', url: `/api/plans/${row.plan_id}/occurrences/${targetId}/status` };
+export function expireProposals(db: Database.Database, nowUtc: string): void {
+  db.prepare(
+    "UPDATE mcp_proposals SET state = 'expired', updated_at = @now WHERE state = 'pending' AND expires_at <= @now",
+  ).run({ now: nowUtc });
 }
 
-/**
- * Applies an approved proposal by injecting the exact target business route
- * under the private context (source = mcp, proposal_id). Plan mutations verify
- * and consume the proposal inside their own transaction; for the others
- * (creating a plan or a clause, cloning a year, clause links) the proposal is
- * marked applied right after, still under the exclusive operation gate.
- * Replaying an applied proposal returns its stored result without a second
- * mutation.
- */
-export async function approveProposal(
-  runtime: Runtime,
-  app: FastifyInstance,
-  id: string,
-): Promise<unknown> {
-  return runtime.gate.runExclusive(async () => {
-    const row = getProposalRow(runtime, id);
-    if (row.state === 'applied') return row.result_json ? JSON.parse(row.result_json) : null;
-    if (row.state !== 'pending')
-      throw new AppError(409, 'proposal_not_pending', 'Proposal is not pending');
-    if (row.engine_epoch !== runtime.engineEpoch) {
-      throw new AppError(409, 'proposal_stale', 'Proposal belongs to a previous epoch');
-    }
-    if (Date.parse(row.expires_at) <= Date.parse(runtime.clock.nowUtc())) {
-      throw new AppError(409, 'proposal_expired', 'Proposal expired');
-    }
-    if (row.plan_id) {
-      const plan = planInScope(runtime.db.db, row.plan_id);
-      if (row.base_plan_revision !== plan.data_revision) {
-        throw new AppError(409, 'proposal_stale', 'Business data changed since proposal');
-      }
-    }
+// ---------------------------------------------------------------------------
+// Proposing
+// ---------------------------------------------------------------------------
 
-    const payload = JSON.parse(row.normalized_arguments_json) as Record<string, unknown>;
-    if (hash(payload) !== row.arguments_hash) {
-      throw new AppError(409, 'proposal_tampered', 'Proposal arguments were altered');
-    }
+/** Fields that only add noise to a before/after table. */
+const NOISE = new Set(['id', 'revision', 'created_at', 'updated_at', 'next_actions']);
 
-    const target = targetRoute(row);
-    const response = await runWithPrivateContext(
-      { source: 'mcp', operationId: randomUUID(), proposalId: id },
-      async () =>
-        await app.inject({
-          method: target.method,
-          url: target.url,
-          payload,
-          headers: { host: `${runtime.config.host}:${runtime.config.port}` },
-        }),
+/** For a change, only what moved; for a creation, the whole object. */
+function diffOf({ before, after }: Executed): { before: unknown; after: unknown } {
+  const keys = Object.keys(after).filter(
+    (key) =>
+      !NOISE.has(key) && (!before || JSON.stringify(before[key]) !== JSON.stringify(after[key])),
+  );
+  const pick = (from: Record<string, unknown>) =>
+    Object.fromEntries(keys.map((key) => [key, from[key]]));
+  // The name always shows which object a line is about.
+  const label = Object.fromEntries(
+    ['name', 'label', 'display_name', 'credential']
+      .filter((key) => before && key in before)
+      .map((key) => [key, before?.[key]]),
+  );
+  return { before: before ? { ...label, ...pick(before) } : null, after: pick(after) };
+}
+
+/** Short names that a line makes available to the following ones. */
+function provides(line: Line): string[] {
+  const { slug, email, name } = line.input;
+  const kind = line.operation.replace(/^(create|update)_/, '');
+  if (kind === 'person') return email ? [`person:${String(email).toLowerCase()}`] : [];
+  if (kind === 'alert_policy') return name ? [`alert_policy:${name}`] : [];
+  return ['team', 'project', 'app'].includes(kind) && slug ? [`${kind}:${slug}`] : [];
+}
+
+function uses(line: Line): string[] {
+  const names: string[] = [];
+  const add = (kind: string, value: unknown) => {
+    if (typeof value === 'string') {
+      names.push(`${kind}:${kind === 'person' ? value.toLowerCase() : value}`);
+    }
+  };
+  const { input, operation } = line;
+  add('team', input.team);
+  add('project', input.project);
+  add('app', input.app);
+  add('person', input.owner);
+  add('person', input.backup_owner);
+  add('alert_policy', input.alert_policy);
+  add(operation.replace(/^update_/, ''), input.id);
+  return names;
+}
+
+/** Earlier lines that must be applied for this one to make sense. */
+function dependencies(lines: Line[], targets: (string | null)[], index: number): number[] {
+  const line = lines[index] as Line;
+  const wanted = new Set(uses(line));
+  const target = targets[index];
+  return lines
+    .slice(0, index)
+    .flatMap((earlier, position) =>
+      provides(earlier).some((name) => wanted.has(name)) ||
+      (target !== null && targets[position] === target)
+        ? [position + 1]
+        : [],
     );
-    if (response.statusCode >= 400) {
-      const body = response.json() as { error?: { code?: string; message?: string } };
+}
+
+class Rollback extends Error {}
+
+/** Runs `fn` for real, then undoes everything: the diff is what the change really does. */
+function dryRun<T>(rt: Runtime, fn: () => T): T {
+  let result: { value: T } | null = null;
+  try {
+    withRegistryMutation(rt, () => {
+      result = { value: fn() };
+      throw new Rollback();
+    });
+  } catch (error) {
+    if (!(error instanceof Rollback)) throw error;
+  }
+  return (result as unknown as { value: T }).value;
+}
+
+function prefixed(error: unknown, no: number, single: boolean): unknown {
+  if (single || !(error instanceof AppError)) return error;
+  const fields = Object.fromEntries(
+    Object.entries(error.fields).map(([key, value]) => [`items.${no}.${key}`, value]),
+  );
+  return new AppError(error.statusCode, error.code, `Line ${no}: ${error.message}`, {
+    [`items.${no}`]: [error.code],
+    ...fields,
+  });
+}
+
+/** A single write is a proposal of one line. */
+export function propose(rt: Runtime, name: string, args: unknown): ProposalDto {
+  const single = name !== BATCH;
+  const policy = effectivePolicy(rt);
+  let summary = '';
+  let raw: { operation: string; input: unknown }[];
+  if (single) {
+    raw = [{ operation: name, input: args }];
+  } else {
+    // Each line is guarded below with its own acknowledgement; the envelope here.
+    const envelope = (args ?? {}) as { items?: unknown };
+    const { items, ...head } = envelope;
+    parseGuarded(BatchSchema.pick({ summary: true }).loose(), head);
+    const count = Array.isArray(items) ? items.length : 0;
+    if (count > MAX_BATCH_ITEMS) {
       throw new AppError(
-        response.statusCode,
-        body.error?.code ?? 'backend_error',
-        body.error?.message ?? 'Approval failed',
+        422,
+        'batch_too_large',
+        `A batch holds ${MAX_BATCH_ITEMS} lines at most: send several batches`,
+        { items: ['batch_too_large'] },
       );
     }
-    const result = response.json() as unknown;
-    runtime.db.db
+    const batch = BatchSchema.safeParse({ ...head, items });
+    if (!batch.success) {
+      throw new AppError(
+        422,
+        'validation_error',
+        'Expected { summary, items: [{ operation, input }] }',
+        {
+          items: ['invalid_batch'],
+        },
+      );
+    }
+    summary = batch.data.summary;
+    raw = batch.data.items as { operation: string; input: unknown }[];
+  }
+
+  const lines = raw.map((item, index): Line => {
+    try {
+      if (!isWrite(item.operation)) {
+        throw new AppError(422, 'unknown_operation', 'Not a write operation: see search_api', {
+          operation: ['unknown_operation'],
+        });
+      }
+      if (!isEnabled(policy, item.operation)) {
+        throw new AppError(
+          403,
+          'mcp_operation_disabled',
+          'This permission is off: a person can enable it in Paramètres',
+        );
+      }
+      const input = parseGuarded(
+        WRITE_OPERATIONS[item.operation].input as z.ZodType,
+        item.input ?? {},
+      );
+      return { operation: item.operation, input: input as Record<string, unknown> };
+    } catch (error) {
+      throw prefixed(error, index + 1, single);
+    }
+  });
+
+  const now = rt.clock.nowUtc();
+  const argumentsHash = createHash('sha256')
+    .update(JSON.stringify([summary, lines]))
+    .digest('hex');
+  const known = rt.db.db
+    .prepare(
+      "SELECT * FROM mcp_proposals WHERE state = 'pending' AND arguments_hash = ? AND expires_at > ?",
+    )
+    .get(argumentsHash, now) as ProposalRow | undefined;
+  if (known) return toDto(rt, known);
+  if (countPending(rt) >= MAX_PENDING_PROPOSALS) {
+    throw new AppError(
+      429,
+      'proposal_quota_exceeded',
+      `${MAX_PENDING_PROPOSALS} proposals already wait for a person: group the changes with propose_batch`,
+    );
+  }
+
+  const executed = dryRun(rt, () =>
+    lines.map((line, index) => {
+      try {
+        return execute(rt, line.operation, line.input, line.input.revision as number | undefined);
+      } catch (error) {
+        throw prefixed(error, index + 1, single);
+      }
+    }),
+  );
+  const targets = executed.map((item) => item.target_id);
+  const id = randomUUID();
+  return withRegistryMutation(rt, (tx) => {
+    tx.db
       .prepare(
-        "UPDATE mcp_proposals SET state = 'applied', result_json = ?, updated_at = ? WHERE id = ? AND state = 'pending'",
+        `INSERT INTO mcp_proposals
+           (id, tool, summary, arguments_hash, state, expires_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)`,
       )
-      .run(JSON.stringify(result ?? null), runtime.clock.nowUtc(), id);
-    return result;
+      .run(
+        id,
+        name,
+        summary || (WRITE_OPERATIONS[lines[0]?.operation as WriteName].description as string),
+        argumentsHash,
+        new Date(Date.parse(now) + PROPOSAL_TTL_MS).toISOString(),
+        now,
+        now,
+      );
+    const insert = tx.db.prepare(
+      `INSERT INTO mcp_proposal_items
+         (proposal_id, item_no, operation, payload_json, diff_json, target_id, base_revision, state)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
+    );
+    executed.forEach((item, index) => {
+      const line = lines[index] as Line;
+      const depends_on = dependencies(lines, targets, index);
+      const earlier = executed.slice(0, index);
+      // Created by an earlier line: this identifier was undone with the dry run.
+      const created = earlier.some(
+        (other) => other.target_id === null && other.after.id === item.target_id,
+      );
+      const moved = earlier.some((other) => other.target_id === item.target_id);
+      insert.run(
+        id,
+        index + 1,
+        line.operation,
+        JSON.stringify(line.input),
+        JSON.stringify({ ...diffOf(item), depends_on } satisfies Diff),
+        created ? null : item.target_id,
+        created || moved ? null : item.base_revision,
+      );
+    });
+    return getProposal(rt, id);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Deciding
+// ---------------------------------------------------------------------------
+
+function setItem(
+  db: Database.Database,
+  item: ItemRow,
+  state: ItemRow['state'],
+  result?: unknown,
+): void {
+  item.state = state;
+  db.prepare(
+    'UPDATE mcp_proposal_items SET state = ?, result_json = ? WHERE proposal_id = ? AND item_no = ?',
+  ).run(
+    state,
+    result === undefined ? item.result_json : JSON.stringify(result),
+    item.proposal_id,
+    item.item_no,
+  );
+}
+
+function pendingRow(rt: Runtime, id: string): ProposalRow {
+  const row = rowOf(rt, id);
+  if (row.state === 'pending' && row.expires_at <= rt.clock.nowUtc()) {
+    expireProposals(rt.db.db, rt.clock.nowUtc());
+    throw new AppError(409, 'proposal_expired', 'This proposal expired: ask for a new one');
+  }
+  if (row.state !== 'pending') {
+    throw new AppError(409, 'proposal_settled', `This proposal is already ${row.state}`);
+  }
+  return row;
+}
+
+export function rejectProposal(rt: Runtime, id: string): ProposalDto {
+  return withRegistryMutation(rt, (tx) => {
+    pendingRow(rt, id);
+    for (const item of itemsOf(tx.db, id)) setItem(tx.db, item, 'rejected');
+    tx.db
+      .prepare("UPDATE mcp_proposals SET state = 'rejected', updated_at = ? WHERE id = ?")
+      .run(tx.nowUtc, id);
+    tx.audit({ entity_type: 'mcp_proposal', entity_id: id, action: 'rejected' });
+    return getProposal(rt, id);
+  });
+}
+
+const dependsOn = (item: ItemRow): number[] => (JSON.parse(item.diff_json) as Diff).depends_on;
+
+/** Lines left once those that depend on a dropped line are dropped too. */
+function dropDependents(kept: ItemRow[], dropped: Set<number>): ItemRow[] {
+  return kept.filter((item) => {
+    if (dropped.has(item.item_no)) return false;
+    if (!dependsOn(item).some((no) => dropped.has(no))) return true;
+    dropped.add(item.item_no);
+    return false;
+  });
+}
+
+const run = (rt: Runtime, item: ItemRow): Executed =>
+  execute(rt, item.operation, JSON.parse(item.payload_json), item.base_revision ?? undefined);
+
+/**
+ * Applies the chosen lines in one synchronous transaction. A line that no
+ * longer applies (its object moved, its name was taken) leaves the batch first,
+ * with those that depend on it; what remains is applied entirely or not at all.
+ */
+export function approveProposal(
+  rt: Runtime,
+  id: string,
+  chosen: number[] | undefined,
+  hooks: { afterItem?: (no: number) => void } = {},
+): ProposalDto {
+  pendingRow(rt, id);
+  const items = itemsOf(rt.db.db, id);
+  const rejected = new Set(
+    items.filter((item) => chosen && !chosen.includes(item.item_no)).map((item) => item.item_no),
+  );
+  if (chosen?.some((no) => !items.some((item) => item.item_no === no))) {
+    throw new AppError(422, 'validation_error', 'Unknown line number', { items: ['unknown_line'] });
+  }
+  let kept = dropDependents(items, rejected);
+  const stale = new Map<number, string>();
+
+  return runWithPrivateContext({ source: 'mcp' }, () => {
+    for (let failed: { no: number; code: string } | null = null; ; failed = null) {
+      dryRun(rt, () => {
+        for (const item of kept) {
+          try {
+            run(rt, item);
+          } catch (error) {
+            if (!(error instanceof AppError)) throw error;
+            failed = { no: item.item_no, code: error.code };
+            return;
+          }
+        }
+      });
+      const found = failed as { no: number; code: string } | null;
+      if (!found) break;
+      const dropped = new Set([found.no]);
+      stale.set(found.no, found.code);
+      kept = dropDependents(kept, dropped);
+      for (const no of dropped) if (!stale.has(no)) stale.set(no, 'depends_on_stale_line');
+    }
+
+    return withRegistryMutation(rt, (tx) => {
+      for (const item of items) {
+        const reason = stale.get(item.item_no);
+        if (reason) setItem(tx.db, item, 'stale', { error: reason });
+        else if (rejected.has(item.item_no)) setItem(tx.db, item, 'rejected');
+      }
+      for (const item of kept) {
+        const { after } = run(rt, item);
+        hooks.afterItem?.(item.item_no);
+        setItem(tx.db, item, 'applied', { id: after.id ?? null, revision: after.revision ?? null });
+      }
+      tx.db
+        .prepare('UPDATE mcp_proposals SET state = ?, updated_at = ? WHERE id = ?')
+        .run(kept.length > 0 ? 'applied' : 'rejected', tx.nowUtc, id);
+      tx.audit({
+        entity_type: 'mcp_proposal',
+        entity_id: id,
+        action: kept.length > 0 ? 'approved' : 'nothing_applied',
+        after: {
+          applied: kept.map((item) => item.item_no),
+          rejected: [...rejected],
+          stale: [...stale.keys()],
+        },
+      });
+      return getProposal(rt, id);
+    });
   });
 }

@@ -1,9 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export type PrivateContext = {
-  source: 'mcp';
-  operationId: string;
-  proposalId?: string;
+  source: 'mcp' | 'import';
 };
 
 /**
@@ -25,12 +23,13 @@ export type Actor = {
 /** Identity of the HTTP caller, set once per request by the auth hook. */
 export const actorContext = new AsyncLocalStorage<Actor>();
 
-/** Audit label for the current operation. */
+/** Audit label for the current operation. An AI write names the person who approved it. */
 export function currentActor(source: string): string {
-  if (privateContext.getStore()?.source === 'mcp') return 'mcp';
-  return actorContext.getStore()?.label ?? (source === 'system' ? 'system' : 'local');
+  const who = actorContext.getStore()?.label;
+  if (source === 'mcp') return who ? `mcp, approuvé par ${who}` : 'mcp';
+  return who ?? 'system';
 }
 
-export function currentSource(): 'api' | 'mcp' {
-  return privateContext.getStore()?.source ?? 'api';
+export function currentSource(): 'api' | 'mcp' | 'import' | 'system' {
+  return privateContext.getStore()?.source ?? (actorContext.getStore() ? 'api' : 'system');
 }

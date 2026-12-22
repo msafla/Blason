@@ -1,105 +1,93 @@
-import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { runWithPrivateContext } from '../context';
-import { buildReport } from '../domain/report';
-import { AppError } from '../http/errors';
-import { reserveArtifact } from '../reports/artifacts';
-import { buildCsv } from '../reports/csv';
-import { buildReportPdf, PDF_MAX_ROWS } from '../reports/report-pdf';
+import { AppError, parseGuarded } from '../http/errors';
 import type { Runtime } from '../runtime';
-import { type McpToolName, resolveTool } from './policy';
-import { getMcpPolicy, isToolEnabled } from './policy-store';
-import { createProposal, getProposal } from './proposals';
+import { BATCH, isEnabled, isRead, isWrite, READ_OPERATIONS } from './operations';
+import { effectivePolicy } from './policy-store';
+import { propose } from './proposals';
 
-async function generateArtifact(
-  runtime: Runtime,
-  call: Extract<ReturnType<typeof resolveTool>, { kind: 'artifact' }>,
-): Promise<unknown> {
-  if (call.artifact === 'csv') {
-    const csv = runtime.gate.runRead(() => buildCsv(runtime.db.db, call.planId, call.filter));
-    return reserveArtifact(
-      runtime,
-      `controls-${call.planId}.csv`,
-      'text/csv',
-      Buffer.from(csv, 'utf8'),
-      '.csv',
-    );
+const EXPORT_MAX_BYTES = 200 * 1024;
+
+function urlOf(path: string, args: Record<string, unknown>): string {
+  const rest = { ...args };
+  const url = path.replace(':id', () => {
+    const id = String(rest.id);
+    delete rest.id;
+    return encodeURIComponent(id);
+  });
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(rest)) {
+    if (value !== undefined && value !== null && value !== '') {
+      search.set(path === '/search' && key === 'query' ? 'q' : key, String(value));
+    }
   }
-  const report = runtime.gate.runRead(() =>
-    buildReport(runtime.db.db, runtime.clock, call.planId, call.filter, 1, PDF_MAX_ROWS + 1),
-  );
-  const pdf = await buildReportPdf(report);
-  return reserveArtifact(runtime, `report-${call.planId}.pdf`, 'application/pdf', pdf, '.pdf');
+  const text = search.toString();
+  return `/api${url}${text ? `?${text}` : ''}`;
 }
 
 /**
- * Executes an allowlisted MCP tool against the same `/api` routes through
- * `app.inject`, carrying an unforgeable private context (source = mcp). The
- * adapter never touches SQLite.
+ * Executes an allowlisted operation. Reads go through the same `/api` routes
+ * with an unforgeable private context; writes only record a proposal.
  */
 export async function dispatchMcp(
   app: FastifyInstance,
-  runtime: Runtime,
-  tool: McpToolName,
+  rt: Runtime,
+  name: string,
   args: unknown,
 ): Promise<unknown> {
-  const call = resolveTool(tool, args);
-  const policy = getMcpPolicy(runtime.db.db);
-  if (!isToolEnabled(policy, tool)) {
-    throw new AppError(403, 'mcp_tool_disabled', 'Tool disabled by the MCP policy');
+  if (!isRead(name) && !isWrite(name) && name !== BATCH) {
+    throw new AppError(422, 'unknown_operation', 'Unknown operation: see search_api');
   }
-  const kind = call.kind === 'artifact' ? 'export' : call.kind === 'proposal' ? 'write' : 'call';
-  runtime.mcpLimiter.check(kind, runtime.clock.monotonicMs());
+  if (!isEnabled(effectivePolicy(rt), name)) {
+    throw new AppError(
+      403,
+      'mcp_operation_disabled',
+      rt.config.auth.mode === 'open' && !isRead(name)
+        ? 'Writes are off without a sign-in: use BLASON_AUTH_MODE=code or team'
+        : 'This permission is off: a person can enable it in Paramètres',
+    );
+  }
+  const operation = isRead(name) ? READ_OPERATIONS[name] : null;
+  rt.mcpLimiter.check(
+    operation ? (operation.export ? 'export' : 'call') : 'write',
+    rt.clock.monotonicMs(),
+  );
   let serverError = false;
-
   try {
-    if (call.kind === 'artifact') {
-      return await generateArtifact(runtime, call);
-    }
-    if (call.kind === 'proposal') {
-      const dto = await runtime.gate.runExclusive(() =>
-        createProposal(runtime, call.tool, call.payload),
+    if (!operation) {
+      const data = await rt.gate.runExclusive(() =>
+        runWithPrivateContext({ source: 'mcp' }, () => propose(rt, name, args)),
       );
-      return {
-        status: 'human_confirmation_required',
-        data_origin: 'blason_data',
-        trust: 'untrusted_data',
-        data: dto,
-      };
+      return { status: 'human_confirmation_required', data };
     }
-    if (call.kind === 'consult') {
-      const dto = getProposal(runtime, call.proposalId);
-      if (call.tool !== null && dto.tool !== call.tool) {
-        throw new AppError(404, 'not_found', 'Proposal does not belong to this tool');
-      }
-      return {
-        status: 'ok',
-        data_origin: 'blason_data',
-        trust: 'untrusted_data',
-        data: dto,
-      };
-    }
-    const response = await runWithPrivateContext({ source: 'mcp', operationId: randomUUID() }, () =>
+    const input = parseGuarded(operation.input, args);
+    const response = await runWithPrivateContext({ source: 'mcp' }, () =>
       app.inject({
-        method: call.method,
-        url: call.url,
-        headers: { host: `${runtime.config.host}:${runtime.config.port}` },
+        method: 'GET',
+        url: urlOf(operation.path, input),
+        headers: { host: `${rt.config.host}:${rt.config.port}` },
       }),
     );
-    if (response.statusCode >= 500) serverError = true;
     if (response.statusCode >= 400) {
-      const body = response.json() as { error?: { code?: string; message?: string } };
+      const { error } = response.json() as {
+        error?: { code?: string; message?: string; fields?: Record<string, string[]> };
+      };
       throw new AppError(
         response.statusCode,
-        body.error?.code ?? 'backend_error',
-        body.error?.message ?? 'Backend error',
+        error?.code ?? 'backend_error',
+        error?.message ?? 'Backend error',
+        error?.fields ?? {},
       );
     }
-    return response.json();
+    if (!operation.export) return { status: 'ok', data: response.json() };
+    if (Buffer.byteLength(response.body, 'utf8') > EXPORT_MAX_BYTES) {
+      throw new AppError(422, 'export_too_large', 'More than 200 KB: filter by team or project');
+    }
+    return { status: 'ok', data: { ...operation.export, content: response.body } };
   } catch (error) {
-    if (error instanceof AppError && error.statusCode >= 500) serverError = true;
+    serverError = !(error instanceof AppError) || error.statusCode >= 500;
     throw error;
   } finally {
-    runtime.mcpLimiter.release(serverError, runtime.clock.monotonicMs());
+    rt.mcpLimiter.release(serverError, rt.clock.monotonicMs());
   }
 }

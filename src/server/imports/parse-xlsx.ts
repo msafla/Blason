@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 
-export type XlsxParseResult = { sheetNames: string[]; rows: string[][] };
+const MAX_COLUMNS = 100;
 
 function pad(value: number, size = 2): string {
   return String(value).padStart(size, '0');
@@ -24,57 +24,23 @@ function cellToText(cell: ExcelJS.Cell): string {
 }
 
 /**
- * Parses an .xlsx workbook after the ZIP preflight. Rejects any formula cell in
- * any sheet (even unselected) and converts native dates to civil dates in UTC
- * without a local timezone.
+ * Reads every sheet of an .xlsx workbook after the ZIP preflight. Rejects any
+ * formula cell and converts native dates to civil dates in UTC.
  */
-export async function parseXlsx(buffer: Buffer, sheetName: string): Promise<XlsxParseResult> {
+export async function parseXlsx(buffer: Buffer): Promise<{ name: string; rows: string[][] }[]> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
-
-  for (const worksheet of workbook.worksheets) {
-    worksheet.eachRow((row) => {
-      row.eachCell((cell) => {
+  return workbook.worksheets.map((worksheet) => {
+    const rows: string[][] = [];
+    worksheet.eachRow({ includeEmpty: false }, (row) => {
+      if (row.cellCount > MAX_COLUMNS) throw new Error('xlsx_too_many_columns');
+      const values: string[] = [];
+      row.eachCell({ includeEmpty: true }, (cell) => {
         if (cell.type === ExcelJS.ValueType.Formula) throw new Error('xlsx_formula_not_allowed');
+        values.push(cellToText(cell));
       });
+      rows.push(values);
     });
-  }
-
-  const sheet = workbook.getWorksheet(sheetName);
-  if (!sheet) throw new Error('xlsx_sheet_not_found');
-
-  const rows: string[][] = [];
-  sheet.eachRow({ includeEmpty: false }, (row) => {
-    const values: string[] = [];
-    row.eachCell({ includeEmpty: true }, (cell) => {
-      values.push(cellToText(cell));
-    });
-    rows.push(values);
+    return { name: worksheet.name, rows };
   });
-
-  return { sheetNames: workbook.worksheets.map((worksheet) => worksheet.name), rows };
-}
-
-export function sampleRows(rows: string[][], count: number): string[][] {
-  return rows.slice(1, 1 + count);
-}
-
-export async function inspectXlsx(
-  buffer: Buffer,
-): Promise<{ sheetNames: string[]; headers: string[]; sample: string[][] }> {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
-  const first = workbook.worksheets[0];
-  if (!first) throw new Error('xlsx_no_sheet');
-  const rows: string[][] = [];
-  first.eachRow({ includeEmpty: false }, (row) => {
-    const values: string[] = [];
-    row.eachCell({ includeEmpty: true }, (cell) => values.push(cellToText(cell)));
-    rows.push(values);
-  });
-  return {
-    sheetNames: workbook.worksheets.map((worksheet) => worksheet.name),
-    headers: rows[0] ?? [],
-    sample: rows.slice(1, 6),
-  };
 }

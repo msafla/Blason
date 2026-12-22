@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { ConnectionOptions } from 'node:tls';
 import { Client, InvalidCredentialsError } from 'ldapts';
-import { type LdapConfig, type Role, ROLES, roleRank } from './config';
+import { type LdapConfig, ROLES, type Role, roleRank } from './config';
 
 export type DirectoryUser = {
   subject: string;

@@ -1,15 +1,10 @@
 import { readFileSync } from 'node:fs';
 import type BetterSqlite3 from 'better-sqlite3';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+const MIGRATIONS: { version: number; file: string }[] = [{ version: 1, file: '001_initial.sql' }];
 
-const MIGRATIONS: { version: number; file: string }[] = [
-  { version: 1, file: '001_initial.sql' },
-  { version: 2, file: '002_evidence.sql' },
-  { version: 3, file: '003_clauses.sql' },
-  { version: 4, file: '004_audit_actor.sql' },
-  { version: 5, file: '005_mcp_operations.sql' },
-];
+/** The only place that knows the schema version; /health reads it from here. */
+export const CURRENT_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0;
 
 function readMigration(file: string): string {
   return readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8');
@@ -17,6 +12,12 @@ function readMigration(file: string): string {
 
 export function migrate(db: BetterSqlite3.Database): number {
   let version = db.pragma('user_version', { simple: true }) as number;
+  // An older BLASON must not write to a database it does not understand.
+  if (version > CURRENT_SCHEMA_VERSION) {
+    throw new Error(
+      `The database has schema ${version}, newer than this version of BLASON (${CURRENT_SCHEMA_VERSION})`,
+    );
+  }
   for (const migration of MIGRATIONS) {
     if (version >= migration.version) continue;
     const sql = readMigration(migration.file);

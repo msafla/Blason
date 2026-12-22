@@ -1,5 +1,6 @@
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
+import { BODY_LIMIT_BYTES } from '../shared/limits';
 import { type AuthConfig, loadAuthConfig } from './auth/config';
 
 export type AppMode = 'production' | 'development' | 'demo';
@@ -16,7 +17,6 @@ export type Config = {
   allowedHosts: string[];
   dataDir: string;
   webDistDir: string;
-  schemaVersion: number;
   bodyLimitBytes: number;
   /** Public base URL (scheme, host, port) the browser uses; defaults to the loopback origin. */
   publicUrl: string;
@@ -27,6 +27,9 @@ export type Config = {
   /** Secure cookies: true when the public URL is HTTPS. */
   secureCookies: boolean;
   auth: AuthConfig;
+  /** First-start values; afterwards the settings live in the database. */
+  timezone: string;
+  alertTime: string;
 };
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -55,9 +58,9 @@ export function resolvePublicUrl(env: NodeJS.ProcessEnv, auth: AuthConfig): URL 
     if (url.protocol !== 'https:') {
       throw new Error('BLASON_PUBLIC_URL must use https:// when it is not a loopback address');
     }
-    if (auth.mode === 'none') {
+    if (auth.mode === 'open') {
       throw new Error(
-        'refusing to expose BLASON without authentication: set BLASON_AUTH_PROVIDERS (ldap, oidc) or use a loopback BLASON_PUBLIC_URL',
+        'refusing to expose BLASON without authentication: BLASON_AUTH_MODE=open only works with a loopback BLASON_PUBLIC_URL',
       );
     }
   }
@@ -135,8 +138,9 @@ export function loadConfig(
     allowedHosts: hosts,
     dataDir: defaultDataDir(env),
     webDistDir: join(process.cwd(), 'dist', 'web'),
-    schemaVersion: 4,
-    bodyLimitBytes: 64 * 1024,
+    bodyLimitBytes: BODY_LIMIT_BYTES,
+    timezone: env.BLASON_TIMEZONE?.trim() || 'Europe/Paris',
+    alertTime: env.BLASON_ALERT_TIME?.trim() || '09:00',
     publicUrl: canonicalOrigin,
     trustProxy: env.BLASON_TRUST_PROXY === '1',
     secureCookies: publicUrl.protocol === 'https:',

@@ -29,8 +29,8 @@ export function registerGuards(app: FastifyInstance, config: Config): void {
     // it (no CORS), so the anti-CSRF checks below do not apply. The auth hook
     // validates the token; an invalid one is refused there.
     if (
-      config.auth.mode === 'enabled' &&
-      path.startsWith('/api/') &&
+      config.auth.mode !== 'open' &&
+      !path.startsWith('/internal') &&
       /^Bearer\s/i.test(request.headers.authorization ?? '')
     ) {
       return;

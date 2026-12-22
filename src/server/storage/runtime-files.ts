@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { McpPolicy } from '../mcp/policy-store';
+import type { McpPolicyDto } from '../../shared/schemas';
 
 export type BackendInfo = {
   origin: string;
   epoch: string;
-  policy: McpPolicy;
+  policy: McpPolicyDto;
 };
 
 export function runtimeDir(dataDir: string): string {

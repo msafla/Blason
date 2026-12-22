@@ -3,10 +3,10 @@ import type { FastifyInstance } from 'fastify';
 export const API_VERSION = 'v1';
 const VERSIONED_PREFIX = `/api/${API_VERSION}/`;
 
-/** `/api/v1/plans?x=1` -> `/api/plans?x=1`; any other URL is left unchanged. */
+/** `/api/v1/teams?x=1` -> `/api/teams?x=1`; any other URL is left unchanged. */
 export function rewriteVersionedUrl(url: string): string {
   if (url === `/api/${API_VERSION}` || url.startsWith(`/api/${API_VERSION}?`)) {
-    return `/api/meta${url.slice(`/api/${API_VERSION}`.length)}`;
+    return `/api${url.slice(`/api/${API_VERSION}`.length)}`;
   }
   if (url.startsWith(VERSIONED_PREFIX)) return `/api/${url.slice(VERSIONED_PREFIX.length)}`;
   return url;

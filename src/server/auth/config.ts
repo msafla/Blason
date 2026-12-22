@@ -30,9 +30,14 @@ export type OidcConfig = {
   allowInsecureIssuer: boolean;
 };
 
+export type AuthMode = 'code' | 'team' | 'open';
+
 export type AuthConfig = {
-  /** `none`: local single-user mode, no login (default). */
-  mode: 'none' | 'enabled';
+  /**
+   * `code`: one person, local code (default). `team`: LDAP and/or OIDC.
+   * `open`: no sign-in, loopback only, for trials.
+   */
+  mode: AuthMode;
   ldap: LdapConfig | null;
   oidc: OidcConfig | null;
   sessionTtlMs: number;
@@ -161,19 +166,38 @@ export function loadAuthConfig(env: NodeJS.ProcessEnv): AuthConfig {
       );
     }
   }
+  const mode = (env.BLASON_AUTH_MODE?.trim() || 'code') as AuthMode;
+  if (mode !== 'code' && mode !== 'team' && mode !== 'open') {
+    throw new Error(`invalid BLASON_AUTH_MODE ${JSON.stringify(mode)} (code, team, open)`);
+  }
+  if (mode === 'team' && providers.length === 0) {
+    throw new Error('BLASON_AUTH_MODE=team requires BLASON_AUTH_PROVIDERS (ldap, oidc)');
+  }
+  if (mode !== 'team' && providers.length > 0) {
+    throw new Error('BLASON_AUTH_PROVIDERS requires BLASON_AUTH_MODE=team');
+  }
+  const sessionTtlMs = positive(env, 'BLASON_SESSION_TTL_HOURS', 12) * 3600_000;
   return {
-    mode: providers.length === 0 ? 'none' : 'enabled',
+    mode,
     ldap: providers.includes('ldap') ? loadLdap(env) : null,
     oidc: providers.includes('oidc') ? loadOidc(env) : null,
-    sessionTtlMs: positive(env, 'BLASON_SESSION_TTL_HOURS', 12) * 3600_000,
-    sessionIdleMs: positive(env, 'BLASON_SESSION_IDLE_MINUTES', 120) * 60_000,
+    sessionTtlMs,
+    sessionIdleMs:
+      positive(env, 'BLASON_SESSION_IDLE_MINUTES', mode === 'team' ? 120 : sessionTtlMs / 60_000) *
+      60_000,
   };
 }
 
+/**
+ * What a caller may do, as one ordered scale. `acknowledge` sits between
+ * reading and writing: it is the ceiling of a `notify` token.
+ */
+export type Level = 'read' | 'acknowledge' | 'write' | 'admin';
+const LEVELS: readonly Level[] = ['read', 'acknowledge', 'write', 'admin'];
+export const levelRank = (level: Level): number => LEVELS.indexOf(level);
+export const minLevel = (a: Level, b: Level): Level => (levelRank(a) <= levelRank(b) ? a : b);
+export const ROLE_LEVEL: Record<Role, Level> = { viewer: 'read', editor: 'write', admin: 'admin' };
+
 export function roleRank(value: Role): number {
   return ROLES.indexOf(value);
-}
-
-export function minRole(a: Role, b: Role): Role {
-  return roleRank(a) <= roleRank(b) ? a : b;
 }

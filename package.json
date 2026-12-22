@@ -1,16 +1,16 @@
 {
   "name": "blason",
-  "version": "1.2.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Local-first, single-user annual cyber/IT control tracking app with a read-only-by-default MCP adapter",
+  "description": "Registre local des clés API : échéances, responsables, alertes Slack, API et MCP. Never stores the key itself.",
   "license": "MIT",
   "keywords": [
-    "compliance",
-    "audit",
-    "controls",
-    "iso-27001",
-    "isae-3402",
-    "local-first",
+    "api-keys",
+    "credentials",
+    "expiry",
+    "rotation",
+    "slack",
+    "self-hosted",
     "mcp"
   ],
   "repository": {
@@ -30,7 +30,7 @@
     "dev:demo": "tsx scripts/dev.ts --demo",
     "build": "npm run typecheck && npm run build:web && npm run build:api",
     "build:web": "vite build",
-    "build:api": "esbuild src/server/index.ts src/mcp/server.ts src/mcp/code-mode/sandbox-worker.ts --bundle --platform=node --format=esm --packages=external --jsx=automatic --target=node24 --sourcemap --outdir=dist && node scripts/copy-assets.mjs",
+    "build:api": "esbuild src/server/index.ts src/server/reset-code.ts src/mcp/server.ts src/mcp/code-mode/sandbox-worker.ts --bundle --platform=node --format=esm --packages=external --target=node24 --sourcemap --outdir=dist && node scripts/copy-assets.mjs",
     "start": "node dist/server/index.js",
     "mcp": "node dist/mcp/server.js",
     "demo:reset": "tsx scripts/reset-demo.ts",
@@ -40,12 +40,10 @@
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "check": "npm run typecheck && npm run lint && vitest run tests/unit tests/integration tests/security tests/mcp",
-    "diagnose": "node scripts/diagnose.mjs",
-    "capture": "node scripts/capture-screenshots.mjs",
-    "capture:auth": "node scripts/capture-auth-screenshots.mjs",
+    "check": "npm run typecheck && npm run lint && vitest run",
     "audit:deps": "npm audit --omit=dev --audit-level=high",
-    "smoke": "vitest run tests/integration/dependency-smoke.test.ts --reporter=verbose"
+    "capture": "node scripts/capture-screenshots.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",
@@ -56,7 +54,6 @@
     "@modelcontextprotocol/client": "2.3.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@modelcontextprotocol/server-legacy": "2.4.0",
-    "@takumi-rs/helpers": "2.22.1",
     "better-sqlite3": "13.0.3",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -74,13 +71,13 @@
     "react-dom": "19.3.1",
     "react-router-dom": "7.18.7",
     "tailwind-merge": "3.7.0",
-    "takumi-pdf": "0.15.0",
     "yauzl": "3.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
     "@playwright/test": "1.63.0",
+    "@seriousme/openapi-schema-validator": "2.12.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "24.19.1",
@@ -95,7 +92,6 @@
     "tailwindcss": "4.3.3",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "unpdf": "1.8.1",
     "vite": "8.3.2",
     "vitest": "5.0.3"
   },

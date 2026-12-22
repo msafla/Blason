@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { Runtime } from '../runtime';
 import { ensurePrivateDir } from '../storage/paths';
 import {
+  applyRetention,
   type BackupDto,
   type BackupReason,
-  applyRetention,
   backupDir,
   backupSqlitePath,
   fileSize,

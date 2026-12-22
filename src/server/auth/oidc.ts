@@ -1,5 +1,5 @@
 import * as client from 'openid-client';
-import { type OidcConfig, type Role, ROLES, roleRank } from './config';
+import { type OidcConfig, ROLES, type Role, roleRank } from './config';
 import { type DirectoryUser, LoginRejected } from './ldap';
 
 /** Role for a verified e-mail: explicit lists first, then the domain default. */

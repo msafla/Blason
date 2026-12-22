@@ -4,9 +4,9 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import variant from '@jitl/quickjs-wasmfile-release-sync';
 import {
+  newQuickJSWASMModuleFromVariant,
   type QuickJSDeferredPromise,
   type QuickJSHandle,
-  newQuickJSWASMModuleFromVariant,
   shouldInterruptAfterDeadline,
 } from 'quickjs-emscripten-core';
 

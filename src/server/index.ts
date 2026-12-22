@@ -1,37 +1,46 @@
-import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { buildApp } from './app';
 import { recoverOnStartup } from './backups/recovery';
-import { fixedClock, systemClock } from './clock';
+import { ManualClock, systemClock } from './clock';
 import { loadConfig } from './config';
 import { type DatabaseHandle, openDatabase } from './db/database';
-import { bootstrapPlanIfEmpty } from './domain/plans';
-import { getMcpPolicy } from './mcp/policy-store';
-import { cleanupExpiredImports } from './imports/upload';
-import { cleanupExpiredArtifacts } from './reports/artifacts';
+import { runDiagnostics } from './diagnostics/diagnostics';
+import { bootstrapRegistry } from './domain/bootstrap';
+import { startWorker, tick } from './engine/scheduler';
+import { networkTransport } from './http/egress';
+import { effectivePolicy } from './mcp/policy-store';
+import { Ledger } from './notify/ledger';
+import { Outbox } from './notify/outbox';
 import { Runtime } from './runtime';
 import { acquireInstanceLock, type InstanceLock } from './storage/instance-lock';
 import { OperationGate } from './storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from './storage/paths';
 import { writeRuntimeFiles } from './storage/runtime-files';
 
+/** Day of the fictional data; see scripts/demo-data.ts. */
+const DEMO_NOW = '2026-12-22T09:30:00.000Z';
+
 const config = loadConfig(process.env);
-// The demo mode uses a fixed clock; ordinary mode uses today's Paris date.
-const clock = config.mode === 'demo' ? fixedClock('2028-04-15T10:00:00.000Z') : systemClock();
+const clock = config.mode === 'demo' ? new ManualClock(DEMO_NOW) : systemClock();
 
 const dataDir = canonicalDataDir(config.dataDir);
 ensurePrivateDir(dataDir);
-
 const lock: InstanceLock = await acquireInstanceLock(dataDir);
 
+let runtime: Runtime | undefined;
 let db: DatabaseHandle | undefined;
+let ledger: Ledger | undefined;
+let stopWorker: (() => void) | undefined;
 let closing = false;
 
 async function shutdown(exitCode = 0): Promise<void> {
   if (closing) return;
   closing = true;
   try {
-    db?.close();
+    stopWorker?.();
+    // A restore replaces the handle: close the one in use.
+    (runtime?.db ?? db)?.close();
+    ledger?.close();
   } finally {
     await lock.release().catch(() => undefined);
   }
@@ -43,24 +52,31 @@ try {
   recoverOnStartup(dataDir);
 
   db = openDatabase(join(dataDir, 'blason.sqlite'));
-  bootstrapPlanIfEmpty(db, clock);
-  cleanupExpiredImports(db.db, dataDir, clock.nowUtc());
-  cleanupExpiredArtifacts(dataDir, clock.nowUtc());
-
-  const runtime = new Runtime(config, clock, dataDir, new OperationGate(), db, randomUUID());
+  ledger = Ledger.open(dataDir);
+  runtime = new Runtime(config, clock, dataDir, new OperationGate(), db, ledger, networkTransport);
+  bootstrapRegistry(runtime);
   runtime.mcpToken = writeRuntimeFiles(dataDir, {
     origin: config.localOrigin,
     epoch: runtime.engineEpoch,
-    policy: getMcpPolicy(db.db),
+    policy: effectivePolicy(runtime),
   });
-  const app = await buildApp({ config, clock, runtime });
+  const active = runtime;
+  const outbox = new Outbox(active);
+  const app = await buildApp({ runtime: active, outbox });
 
   process.on('SIGTERM', () => void shutdown(0));
   process.on('SIGINT', () => void shutdown(0));
   void lock.compromised.then(() => shutdown(1));
 
   await app.listen({ host: config.listenHost, port: config.port });
+
+  // A day missed while the machine was off is caught up before anything else.
+  await active.gate.runExclusive(() => tick(active));
+  stopWorker = startWorker(active, outbox);
+  await runDiagnostics(active, outbox, { sendTest: false }).catch((error: Error) => {
+    process.stderr.write(`diagnostics_failed ${error.name}\n`);
+  });
 } catch (error) {
+  process.stderr.write(`${(error as Error).stack ?? String(error)}\n`);
   await shutdown(1);
-  throw error;
 }

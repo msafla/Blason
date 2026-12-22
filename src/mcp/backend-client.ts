@@ -1,10 +1,15 @@
 import { request as httpRequest } from 'node:http';
-import { defaultMcpPolicy, type McpPolicy } from '../server/mcp/policy-store';
+import { defaultMcpPolicy } from '../server/mcp/operations';
 import { readBackendInfo, readToken } from '../server/storage/runtime-files';
+import type { McpPolicyDto } from '../shared/schemas';
 
 export class McpBackendError extends Error {
   readonly code: string;
-  constructor(code: string, message: string) {
+  constructor(
+    code: string,
+    message: string,
+    readonly fields: Record<string, string[]> = {},
+  ) {
     super(message);
     this.name = 'McpBackendError';
     this.code = code;
@@ -71,7 +76,7 @@ function postJson(origin: string, token: string, body: unknown): Promise<HttpRes
 export class BackendClient {
   constructor(private readonly dataDir: string) {}
 
-  async dispatch(tool: string, args: unknown): Promise<unknown> {
+  async dispatch(operation: string, input: unknown): Promise<unknown> {
     const info = readBackendInfo(this.dataDir);
     if (!info) throw new McpBackendError('backend_unavailable', 'Backend is not running');
     if (!isLoopbackOrigin(info.origin)) {
@@ -80,8 +85,8 @@ export class BackendClient {
     const token = readToken(this.dataDir);
     if (!token) throw new McpBackendError('backend_unavailable', 'Backend token is missing');
 
-    const response = await postJson(info.origin, token, { tool, arguments: args });
-    let data: { error?: { code?: string; message?: string } };
+    const response = await postJson(info.origin, token, { operation, input });
+    let data: { error?: { code?: string; message?: string; fields?: Record<string, string[]> } };
     try {
       data = JSON.parse(response.text) as typeof data;
     } catch {
@@ -91,13 +96,14 @@ export class BackendClient {
       throw new McpBackendError(
         data.error?.code ?? 'backend_error',
         data.error?.message ?? 'Backend error',
+        data.error?.fields,
       );
     }
     return data;
   }
 
   /** Permissions chosen in the BLASON UI. Read-only by default when unknown. */
-  policy(): McpPolicy {
+  policy(): Omit<McpPolicyDto, 'updated_at'> {
     // Missing keys (a backend.json written before a permission existed) stay off.
     return { ...defaultMcpPolicy(), ...readBackendInfo(this.dataDir)?.policy };
   }

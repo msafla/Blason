@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ZodError, ZodType } from 'zod';
 import type { ErrorBody } from '../../shared/schemas';
+import { scanForSecrets } from '../../shared/secret-guard';
 
 export class AppError extends Error {
   readonly statusCode: number;
@@ -30,22 +31,66 @@ export function zodFields(error: ZodError): Record<string, string[]> {
   for (const issue of error.issues) {
     const key = issue.path.length > 0 ? issue.path.map(String).join('.') : '_';
     const list = fields[key] ?? [];
-    list.push(issue.message);
+    // zod names the unknown key in its message; a pasted key must not be echoed.
+    list.push(issue.code === 'unrecognized_keys' ? 'unknown_field' : issue.message);
     fields[key] = list;
   }
   return fields;
 }
 
+/** Refuses a value that contains an API key; the error names fields, never values. */
+export function refuseSecrets(value: unknown, acknowledged = false): void {
+  const findings = scanForSecrets(value);
+  const known = findings.filter((finding) => finding.level === 'known');
+  const refused = known.length > 0 ? known : acknowledged ? [] : findings;
+  if (refused.length === 0) return;
+  const code = known.length > 0 ? 'secret_detected' : 'secret_suspected';
+  throw new AppError(
+    422,
+    code,
+    known.length > 0
+      ? 'A field contains an API key. BLASON never stores keys: remove it, and revoke the key if it was shared'
+      : 'A field looks like an API key. Remove it, or send acknowledge_not_secret: true if it is not one',
+    Object.fromEntries(refused.map((finding) => [finding.field, [`${code}:${finding.kind}`]])),
+  );
+}
+
+/** Secret detection first, then strict validation. For every value a person or a program typed. */
+export function parseGuarded<T>(schema: ZodType<T>, value: unknown): T {
+  let input = value;
+  let acknowledged = false;
+  if (value !== null && typeof value === 'object' && 'acknowledge_not_secret' in value) {
+    const { acknowledge_not_secret, ...rest } = value as Record<string, unknown>;
+    acknowledged = acknowledge_not_secret === true;
+    input = rest;
+  }
+  refuseSecrets(input, acknowledged);
+  return parseInput(schema, input);
+}
+
 export function parseInput<T>(schema: ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (!result.success) {
-    throw new AppError(422, 'validation_error', 'Invalid input', zodFields(result.error));
+    const fields = zodFields(result.error);
+    const thresholds = Object.keys(fields).some((key) =>
+      /^(thresholds|repeat_expired_days)/.test(key),
+    );
+    throw thresholds
+      ? new AppError(
+          422,
+          'invalid_thresholds',
+          'Expected 1 to 10 different thresholds from 0 to 365 days, and a repeat of 1 to 30 days',
+          fields,
+        )
+      : new AppError(422, 'validation_error', 'Invalid input: see fields', fields);
   }
   return result.data;
 }
 
 export function jsonError(reply: FastifyReply, statusCode: number, code: string, message: string) {
-  return reply.status(statusCode).send({ error: { code, message, fields: {} } } satisfies ErrorBody);
+  return reply
+    .status(statusCode)
+    .send({ error: { code, message, fields: {} } } satisfies ErrorBody);
 }
 
 const METHOD_CANDIDATES = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
@@ -79,7 +124,11 @@ export function registerErrorHandler(app: FastifyInstance): void {
       return jsonError(reply, status, fastifyError.code ?? 'request_error', 'Request rejected');
     }
 
-    request.log.error({ request_id: request.id, code: 'internal_error' });
+    // Only the class and the stack location: a message could carry user input.
+    const cause = error as Error;
+    process.stderr.write(
+      `internal_error ${request.method} ${request.routeOptions.url ?? ''} ${cause.name} ${cause.stack?.split('\n').find((line) => line.trim().startsWith('at ')) ?? ''}\n`,
+    );
     return jsonError(reply, 500, 'internal_error', 'Unexpected server error');
   });
 

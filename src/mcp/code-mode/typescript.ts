@@ -89,11 +89,7 @@ function toTs(schema: z.ZodType, io: 'input' | 'output'): string {
 
 /** One `blason.<tool>(input): Promise<output>` declaration per enabled operation. */
 export function declarationFor(def: ToolDef): string {
-  const access = def.readOnly
-    ? 'read-only'
-    : def.limit === 'export'
-      ? 'writes an export file'
-      : 'creates a proposal';
+  const access = def.readOnly ? 'read-only' : 'creates a proposal';
   return [
     `/** ${def.description} (${access}) */`,
     `${def.name}(input: ${indent(toTs(def.inputSchema, 'input'), 1)}): Promise<${indent(toTs(def.outputSchema, 'output'), 1)}>;`,

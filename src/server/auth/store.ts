@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import Database from 'better-sqlite3';
 import type BetterSqlite3 from 'better-sqlite3';
-import { type Role, ROLES } from './config';
+import Database from 'better-sqlite3';
+import { ROLES, type Role } from './config';
 
 /**
  * Identity store, kept in its own SQLite file (`auth.sqlite`) and never part of
@@ -11,10 +11,12 @@ import { type Role, ROLES } from './config';
  * closed sessions. Secrets (session ids, API tokens) are stored as SHA-256.
  */
 
+export type Provider = 'local' | 'ldap' | 'oidc';
+
 export type UserRecord = {
   id: string;
   subject: string;
-  provider: 'ldap' | 'oidc';
+  provider: Provider;
   display_name: string;
   email: string | null;
   role: Role;
@@ -23,8 +25,8 @@ export type UserRecord = {
   last_login_at: string | null;
 };
 
-export type TokenScope = 'read' | 'write' | 'admin';
-export const TOKEN_SCOPES: readonly TokenScope[] = ['read', 'write', 'admin'];
+export type TokenScope = 'read' | 'notify' | 'write' | 'admin';
+export const TOKEN_SCOPES: readonly TokenScope[] = ['read', 'notify', 'write', 'admin'];
 
 export type TokenRecord = {
   id: string;
@@ -38,11 +40,18 @@ export type TokenRecord = {
   revoked_at: string | null;
 };
 
+export type LocalCodeRow = {
+  salt: string;
+  hash: string;
+  failures: number;
+  locked_until: string | null;
+};
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
   subject       TEXT NOT NULL UNIQUE,
-  provider      TEXT NOT NULL CHECK (provider IN ('ldap','oidc')),
+  provider      TEXT NOT NULL CHECK (provider IN ('local','ldap','oidc')),
   display_name  TEXT NOT NULL,
   email         TEXT,
   role          TEXT NOT NULL CHECK (role IN ('viewer','editor','admin')),
@@ -56,7 +65,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at   TEXT NOT NULL,
   expires_at   TEXT NOT NULL,
-  last_seen_at TEXT NOT NULL
+  last_seen_at TEXT NOT NULL,
+  confirmed_at TEXT NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 
@@ -66,13 +76,23 @@ CREATE TABLE IF NOT EXISTS api_tokens (
   name         TEXT NOT NULL,
   prefix       TEXT NOT NULL,
   hash         TEXT NOT NULL UNIQUE,
-  scope        TEXT NOT NULL CHECK (scope IN ('read','write','admin')),
+  scope        TEXT NOT NULL CHECK (scope IN ('read','notify','write','admin')),
   created_at   TEXT NOT NULL,
   expires_at   TEXT NOT NULL,
   last_used_at TEXT,
   revoked_at   TEXT
 ) STRICT;
 CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id);
+
+-- The local code (scrypt) and its lock, which survives a restart.
+CREATE TABLE IF NOT EXISTS local_code (
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  salt         TEXT NOT NULL,
+  hash         TEXT NOT NULL,
+  failures     INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
+  updated_at   TEXT NOT NULL
+) STRICT;
 `;
 
 export function sha256(value: string): string {
@@ -120,7 +140,7 @@ export class AuthStore {
   upsertUser(
     input: {
       subject: string;
-      provider: 'ldap' | 'oidc';
+      provider: Provider;
       display_name: string;
       email: string | null;
       role: Role;
@@ -176,18 +196,26 @@ export class AuthStore {
     const at = now.toISOString();
     this.db
       .prepare(
-        'INSERT INTO sessions (id_hash, user_id, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO sessions (id_hash, user_id, created_at, expires_at, last_seen_at, confirmed_at) VALUES (?, ?, ?, ?, ?, ?)',
       )
-      .run(sha256(secretValue), userId, at, new Date(now.getTime() + ttlMs).toISOString(), at);
+      .run(sha256(secretValue), userId, at, new Date(now.getTime() + ttlMs).toISOString(), at, at);
     return secretValue;
   }
 
   /** Returns the session's user when it is valid, refreshing its idle timer. */
-  resolveSession(secretValue: string, now: Date, idleMs: number): UserRecord | null {
+  resolveSession(
+    secretValue: string,
+    now: Date,
+    idleMs: number,
+  ): { user: UserRecord; confirmedAt: string } | null {
     const hash = sha256(secretValue);
     const row = this.db
-      .prepare('SELECT user_id, expires_at, last_seen_at FROM sessions WHERE id_hash = ?')
-      .get(hash) as { user_id: string; expires_at: string; last_seen_at: string } | undefined;
+      .prepare(
+        'SELECT user_id, expires_at, last_seen_at, confirmed_at FROM sessions WHERE id_hash = ?',
+      )
+      .get(hash) as
+      | { user_id: string; expires_at: string; last_seen_at: string; confirmed_at: string }
+      | undefined;
     if (!row) return null;
     const expired =
       Date.parse(row.expires_at) <= now.getTime() ||
@@ -200,7 +228,52 @@ export class AuthStore {
     this.db
       .prepare('UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?')
       .run(now.toISOString(), hash);
-    return user;
+    return { user, confirmedAt: row.confirmed_at };
+  }
+
+  /** Records that the person typed the local code again in this session. */
+  confirmSession(secretValue: string, now: Date): void {
+    this.db
+      .prepare('UPDATE sessions SET confirmed_at = ? WHERE id_hash = ?')
+      .run(now.toISOString(), sha256(secretValue));
+  }
+
+  deleteAllSessions(): void {
+    this.db.prepare('DELETE FROM sessions').run();
+  }
+
+  // --- Local code -------------------------------------------------------------
+
+  localCode(): LocalCodeRow | null {
+    return (
+      (this.db.prepare('SELECT * FROM local_code WHERE id = 1').get() as
+        | LocalCodeRow
+        | undefined) ?? null
+    );
+  }
+
+  setLocalCode(salt: string, hash: string, now: Date): void {
+    this.db
+      .prepare(
+        `INSERT INTO local_code (id, salt, hash, updated_at) VALUES (1, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET salt = excluded.salt, hash = excluded.hash,
+           failures = 0, locked_until = NULL, updated_at = excluded.updated_at`,
+      )
+      .run(salt, hash, now.toISOString());
+  }
+
+  recordCodeAttempt(failures: number, lockedUntil: string | null): void {
+    this.db
+      .prepare('UPDATE local_code SET failures = ?, locked_until = ? WHERE id = 1')
+      .run(failures, lockedUntil);
+  }
+
+  /** Forgotten code: the next visitor chooses a new one. Run from the machine only. */
+  clearLocalCode(): void {
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM local_code').run();
+      this.db.prepare('DELETE FROM sessions').run();
+    })();
   }
 
   deleteSession(secretValue: string): void {

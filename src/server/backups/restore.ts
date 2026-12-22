@@ -1,101 +1,85 @@
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type BetterSqlite3 from 'better-sqlite3';
-import { openDatabase } from '../db/database';
+import Database from 'better-sqlite3';
+import { PREVIEW_TTL_MS } from '../../shared/limits';
+import { openDatabase, withRegistryMutation } from '../db/database';
 import { CURRENT_SCHEMA_VERSION } from '../db/migrate';
 import { AppError } from '../http/errors';
-import { getMcpPolicy } from '../mcp/policy-store';
+import { effectivePolicy } from '../mcp/policy-store';
 import type { Runtime } from '../runtime';
 import { ensurePrivateDir } from '../storage/paths';
 import { writeRuntimeFiles } from '../storage/runtime-files';
 import { createBackup } from './backup';
 import { backupSqlitePath, readManifest, sha256File, verifySqliteFile } from './catalog';
-import {
-  type RestoreJournal,
-  type RestorePhase,
-  removeJournal,
-  writeJournal,
-} from './recovery';
-
-const PREVIEW_TTL_MS = 15 * 60 * 1000;
+import { type RestoreJournal, type RestorePhase, removeJournal, writeJournal } from './recovery';
 
 export function restoresDir(dataDir: string): string {
   return join(dataDir, 'restores');
 }
 
-type RevisionMap = Record<string, number>;
-
 type RestorePreviewRow = {
   id: string;
   backup_id: string;
-  base_global_revisions_json: string;
+  base_fingerprint: string;
   source_hash_sha256: string;
   engine_epoch: string;
   expires_at: string;
   consumed_at: string | null;
 };
 
+type Counts = { credentials: number; versions: number; audit_events: number };
 export type RestorePreviewDto = {
   id: string;
   backup_id: string;
   source_hash_sha256: string;
   schema_version: number;
-  engine_epoch: string;
   expires_at: string;
-  losses: { plans: number; controls: number; occurrences: number; realizations: number };
+  losses: Counts;
 };
 
-export type RestoreResult = { restored: true; engine_epoch: string };
+export type RestoreResult = { restored: true; feed_id: string };
 
 export type RestoreHooks = { onPhase?: (phase: RestorePhase) => void };
 
-function globalRevisions(db: BetterSqlite3.Database): RevisionMap {
-  const rows = db.prepare('SELECT id, data_revision FROM plans').all() as {
-    id: string;
-    data_revision: number;
-  }[];
-  const map: RevisionMap = {};
-  for (const row of rows) map[row.id] = row.data_revision;
-  return map;
-}
-
-type Counts = { plans: number; controls: number; occurrences: number; realizations: number };
-
-function counts(db: BetterSqlite3.Database): Counts {
+function counts(db: Database.Database): Counts {
+  const count = (table: string) =>
+    (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
   return {
-    plans: (db.prepare('SELECT COUNT(*) AS c FROM plans').get() as { c: number }).c,
-    controls: (db.prepare('SELECT COUNT(*) AS c FROM controls').get() as { c: number }).c,
-    occurrences: (db.prepare('SELECT COUNT(*) AS c FROM occurrences').get() as { c: number }).c,
-    realizations: (db.prepare('SELECT COUNT(*) AS c FROM realizations').get() as { c: number }).c,
+    credentials: count('credentials'),
+    versions: count('credential_versions'),
+    audit_events: count('audit_events'),
   };
 }
 
-function assertInvariants(db: BetterSqlite3.Database): void {
-  const realizationOnInactive = db
+/** Every business change writes an audit row, so their number identifies a state. */
+const fingerprint = (db: Database.Database): string => String(counts(db).audit_events);
+
+/** Rules that the SQL constraints cannot express alone. */
+function assertInvariants(db: Database.Database): void {
+  const { n } = db
     .prepare(
-      `SELECT COUNT(*) AS c FROM realizations r
-         JOIN occurrences o ON o.id = r.occurrence_id
-        WHERE o.state NOT IN ('open','completed')`,
+      `SELECT (SELECT COUNT(*) FROM credentials c
+                WHERE NOT EXISTS (SELECT 1 FROM credential_versions v WHERE v.credential_id = c.id))
+            + (SELECT COUNT(*) FROM credentials c JOIN credential_versions v ON v.credential_id = c.id
+                WHERE c.status = 'closed' AND v.state <> 'revoked')
+            + (SELECT COUNT(*) FROM alerts al JOIN credential_versions v ON v.id = al.version_id
+                WHERE v.state = 'revoked' AND al.state <> 'resolved')
+            + ((SELECT COUNT(*) FROM alert_policies WHERE is_default = 1) <> 1)
+            + ((SELECT COUNT(*) FROM alert_settings) <> 1) AS n`,
     )
-    .get() as { c: number };
-  const completedWithout = db
-    .prepare(
-      `SELECT COUNT(*) AS c FROM occurrences o
-        WHERE o.state = 'completed'
-          AND NOT EXISTS (SELECT 1 FROM realizations WHERE occurrence_id = o.id)`,
-    )
-    .get() as { c: number };
-  const activeWith = db
-    .prepare(
-      `SELECT COUNT(*) AS c FROM occurrences o
-        WHERE o.state IN ('open','superseded')
-          AND EXISTS (SELECT 1 FROM realizations WHERE occurrence_id = o.id)`,
-    )
-    .get() as { c: number };
-  if (realizationOnInactive.c > 0 || completedWithout.c > 0 || activeWith.c > 0) {
-    throw new Error('restore_invariant_violation');
-  }
+    .get() as { n: number };
+  if (n > 0) throw new Error('restore_invariant_violation');
+}
+
+/** Leaves out what belongs to the past instance, and voids every event cursor. */
+function prepareCandidate(db: Database.Database): string {
+  const feed = randomUUID();
+  db.exec(
+    'DELETE FROM import_runs; DELETE FROM mcp_proposals; DELETE FROM restore_previews; DELETE FROM idempotency_keys;',
+  );
+  db.prepare('UPDATE instance_state SET feed_id = ? WHERE id = 1').run(feed);
+  return feed;
 }
 
 export function createRestorePreview(runtime: Runtime, backupId: string): RestorePreviewDto {
@@ -109,16 +93,16 @@ export function createRestorePreview(runtime: Runtime, backupId: string): Restor
     throw new AppError(422, 'backup_corrupt', 'Backup failed verification');
   }
 
-  const backupDb = openDatabase(path);
-  let losses: RestorePreviewDto['losses'];
+  // Read-only: a preview must leave the file and its checksum untouched.
+  const backupDb = new Database(path, { readonly: true, fileMustExist: true });
+  let losses: Counts;
   try {
-    const backupCounts = counts(backupDb.db);
-    const currentCounts = counts(runtime.db.db);
+    const before = counts(backupDb);
+    const now = counts(runtime.db.db);
     losses = {
-      plans: Math.max(0, currentCounts.plans - backupCounts.plans),
-      controls: Math.max(0, currentCounts.controls - backupCounts.controls),
-      occurrences: Math.max(0, currentCounts.occurrences - backupCounts.occurrences),
-      realizations: Math.max(0, currentCounts.realizations - backupCounts.realizations),
+      credentials: Math.max(0, now.credentials - before.credentials),
+      versions: Math.max(0, now.versions - before.versions),
+      audit_events: Math.max(0, now.audit_events - before.audit_events),
     };
   } finally {
     backupDb.close();
@@ -130,17 +114,16 @@ export function createRestorePreview(runtime: Runtime, backupId: string): Restor
   runtime.db.db
     .prepare(
       `INSERT INTO restore_previews
-         (id, backup_id, base_global_revisions_json, source_hash_sha256, engine_epoch, expires_at, consumed_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+         (id, backup_id, base_fingerprint, source_hash_sha256, engine_epoch, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
       backupId,
-      JSON.stringify(globalRevisions(runtime.db.db)),
+      fingerprint(runtime.db.db),
       manifest.sha256,
       runtime.engineEpoch,
       expiresAt,
-      now,
       now,
     );
 
@@ -149,7 +132,6 @@ export function createRestorePreview(runtime: Runtime, backupId: string): Restor
     backup_id: backupId,
     source_hash_sha256: manifest.sha256,
     schema_version: manifest.schema_version,
-    engine_epoch: runtime.engineEpoch,
     expires_at: expiresAt,
     losses,
   };
@@ -157,12 +139,13 @@ export function createRestorePreview(runtime: Runtime, backupId: string): Restor
 
 export async function restoreBackup(
   runtime: Runtime,
+  backupId: string,
   previewId: string,
   hooks: RestoreHooks = {},
 ): Promise<RestoreResult> {
   const preview = runtime.db.db
-    .prepare('SELECT * FROM restore_previews WHERE id = ?')
-    .get(previewId) as RestorePreviewRow | undefined;
+    .prepare('SELECT * FROM restore_previews WHERE id = ? AND backup_id = ?')
+    .get(previewId, backupId) as RestorePreviewRow | undefined;
   if (!preview) throw new AppError(404, 'preview_not_found', 'Restore preview not found');
   if (preview.consumed_at) throw new AppError(409, 'preview_consumed', 'Preview already consumed');
   if (preview.engine_epoch !== runtime.engineEpoch) {
@@ -182,11 +165,12 @@ export async function restoreBackup(
   ) {
     throw new AppError(409, 'backup_changed', 'Backup content changed since preview');
   }
-  if (JSON.stringify(globalRevisions(runtime.db.db)) !== preview.base_global_revisions_json) {
-    throw new AppError(409, 'preview_stale', 'Business data changed since preview');
-  }
 
   return runtime.gate.runMaintenance(async () => {
+    // Checked under the gate: nothing can change between this line and the swap.
+    if (fingerprint(runtime.db.db) !== preview.base_fingerprint) {
+      throw new AppError(409, 'preview_stale', 'The registry changed since the preview');
+    }
     // 1. pre_restore backup, verified before anything is swapped.
     await createBackup(runtime, 'pre_restore');
 
@@ -196,10 +180,9 @@ export async function restoreBackup(
     const candidatePath = join(restoresDir(runtime.dataDir), `${candidateId}.candidate.sqlite`);
     copyFileSync(sourcePath, candidatePath);
     const candidate = openDatabase(candidatePath);
+    let feed: string;
     try {
-      candidate.db.exec(
-        'DELETE FROM schedule_previews; DELETE FROM import_runs; DELETE FROM mcp_proposals; DELETE FROM restore_previews;',
-      );
+      feed = prepareCandidate(candidate.db);
       assertInvariants(candidate.db);
       candidate.db.pragma('wal_checkpoint(TRUNCATE)');
     } finally {
@@ -240,19 +223,19 @@ export async function restoreBackup(
     const reopened = openDatabase(mainPath);
     runtime.replaceDatabase(reopened);
     verifySqliteFile(mainPath);
-    const now = runtime.clock.nowUtc();
-    reopened.db
-      .prepare(
-        `INSERT INTO audit_events
-           (id, entity_type, entity_id, plan_id, control_id, action, at_utc, before_json, after_json, source, created_at)
-         VALUES (?, 'database', ?, NULL, NULL, 'restore_completed', ?, NULL, ?, 'system', ?)`,
-      )
-      .run(randomUUID(), preview.backup_id, now, JSON.stringify({ backup_id: preview.backup_id }), now);
+    withRegistryMutation(runtime, (tx) =>
+      tx.audit({
+        entity_type: 'database',
+        entity_id: preview.backup_id,
+        action: 'restore_completed',
+        after: { backup_id: preview.backup_id },
+      }),
+    );
     const newEpoch = runtime.renewEpoch();
     runtime.mcpToken = writeRuntimeFiles(runtime.dataDir, {
       origin: runtime.config.localOrigin,
       epoch: newEpoch,
-      policy: getMcpPolicy(reopened.db),
+      policy: effectivePolicy(runtime),
     });
     writeJournal(runtime.dataDir, {
       ...baseJournal,
@@ -267,6 +250,6 @@ export async function restoreBackup(
     rmSync(`${previousPath}-shm`, { force: true });
     removeJournal(runtime.dataDir);
 
-    return { restored: true, engine_epoch: newEpoch };
+    return { restored: true, feed_id: feed };
   });
 }

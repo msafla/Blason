@@ -24,7 +24,13 @@ export function envelope(
 }
 
 export function errorCode(error: unknown): string {
-  if (error instanceof McpBackendError) return error.code;
+  if (error instanceof McpBackendError) {
+    // The assistant needs the reason to correct its call; no value is echoed.
+    const fields = Object.entries(error.fields)
+      .slice(0, 20)
+      .map(([field, reasons]) => `${field}: ${reasons.join(', ')}`);
+    return `${error.code}: ${error.message}${fields.length > 0 ? ` (${fields.join('; ')})` : ''}`;
+  }
   if (error instanceof Error) return error.message;
   return 'error';
 }

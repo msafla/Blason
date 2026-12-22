@@ -1,0 +1,546 @@
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import { OAuth2Server } from 'oauth2-mock-server';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadAuthConfig } from '../../src/server/auth/config';
+import {
+  escapeFilterValue,
+  LoginRejected,
+  normalizeDn,
+  roleFromGroups,
+} from '../../src/server/auth/ldap';
+import { OidcProvider, roleForEmail } from '../../src/server/auth/oidc';
+import type { AuthServices } from '../../src/server/auth/plugin';
+import { AuthStore } from '../../src/server/auth/store';
+import { loadConfig } from '../../src/server/config';
+import { createHarness } from '../helpers/harness';
+
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
+
+const LDAP_ENV = {
+  BLASON_AUTH_MODE: 'team',
+  BLASON_AUTH_PROVIDERS: 'ldap',
+  BLASON_LDAP_URL: 'ldap://directory.test',
+  BLASON_LDAP_ALLOW_PLAINTEXT: '1',
+  BLASON_LDAP_USER_BASE_DN: 'ou=people,dc=test',
+  BLASON_LDAP_ADMIN_GROUPS: 'cn=admins,ou=groups,dc=test',
+};
+
+const PEOPLE: Record<string, { password: string; role: 'viewer' | 'editor' | 'admin' | null }> = {
+  alice: { password: 'alice-pw', role: 'admin' },
+  eve: { password: 'eve-pw', role: 'editor' },
+  vic: { password: 'vic-pw', role: 'viewer' },
+  nobody: { password: 'nobody-pw', role: null },
+};
+
+const fakeDirectory = {
+  async authenticate(username: string, password: string) {
+    const person = PEOPLE[username];
+    if (!person || person.password !== password) {
+      throw new LoginRejected('invalid_credentials', 'Invalid credentials');
+    }
+    if (!person.role) throw new LoginRejected('no_role', 'no role');
+    return {
+      subject: `ldap:uid=${username},ou=people,dc=test`,
+      display_name: username,
+      email: `${username}@example.test`,
+      role: person.role,
+    };
+  },
+};
+
+async function makeApp(
+  env: Record<string, string> = LDAP_ENV,
+  services?: Partial<AuthServices>,
+): Promise<{ app: FastifyInstance; store: AuthStore }> {
+  const h = await createHarness({
+    mode: env.BLASON_AUTH_PROVIDERS ? 'team' : 'code',
+    env,
+    auth: { store: AuthStore.memory(), password: fakeDirectory, ...services },
+  });
+  return { app: h.app, store: h.store as AuthStore };
+}
+
+const browser = (extra: Record<string, string> = {}) => ({
+  host: HOST,
+  origin: ORIGIN,
+  'x-blason-request': '1',
+  'content-type': 'application/json',
+  ...extra,
+});
+
+function code(res: LightMyRequestResponse): string | undefined {
+  return (res.json() as { error?: { code: string } }).error?.code;
+}
+
+function sessionCookie(res: LightMyRequestResponse): string {
+  const found = res.cookies.find((entry) => entry.name === 'blason_session');
+  if (!found) throw new Error(`no session cookie (status ${res.statusCode}: ${res.body})`);
+  return `blason_session=${found.value}`;
+}
+
+async function login(app: FastifyInstance, username: string): Promise<string> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/ldap/login',
+    headers: browser(),
+    payload: { username, password: PEOPLE[username]?.password },
+  });
+  expect(res.statusCode).toBe(200);
+  const cookie = res.cookies.find((entry) => entry.name === 'blason_session');
+  expect(cookie?.httpOnly).toBe(true);
+  expect(cookie?.sameSite).toBe('Lax');
+  return sessionCookie(res);
+}
+
+async function createToken(app: FastifyInstance, cookie: string, scope: string): Promise<string> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/tokens',
+    headers: browser({ cookie }),
+    payload: { name: `jeton ${scope}`, scope, expires_in_days: 30 },
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return (res.json() as { token: string }).token;
+}
+
+const TEAM = { slug: 'plateforme', name: 'Plateforme' };
+
+describe('configuration safety', () => {
+  it('refuses to expose an instance without authentication or HTTPS', () => {
+    expect(() =>
+      loadConfig({ BLASON_AUTH_MODE: 'open', BLASON_PUBLIC_URL: 'https://grc.example.com' }),
+    ).toThrow(/without authentication/);
+    expect(() => loadConfig({ ...LDAP_ENV, BLASON_PUBLIC_URL: 'http://grc.example.com' })).toThrow(
+      /https/,
+    );
+    const config = loadConfig({ ...LDAP_ENV, BLASON_PUBLIC_URL: 'https://grc.example.com' });
+    expect(config.allowedHosts).toContain('grc.example.com');
+    expect(config.allowedOrigins).toContain('https://grc.example.com');
+    expect(config.secureCookies).toBe(true);
+  });
+
+  it('refuses clear-text LDAP unless explicitly allowed', () => {
+    const { BLASON_LDAP_ALLOW_PLAINTEXT: _, ...plain } = LDAP_ENV;
+    expect(() => loadAuthConfig(plain)).toThrow(/clear text/);
+    expect(loadAuthConfig({ ...plain, BLASON_LDAP_STARTTLS: '1' }).ldap?.startTls).toBe(true);
+    expect(loadAuthConfig({ ...plain, BLASON_LDAP_URL: 'ldaps://d.test' }).ldap).not.toBeNull();
+  });
+
+  it('requires a role mapping for each provider', () => {
+    expect(() => loadAuthConfig({ ...LDAP_ENV, BLASON_LDAP_ADMIN_GROUPS: '' })).toThrow(
+      /at least one/,
+    );
+    const oidc = {
+      BLASON_AUTH_MODE: 'team',
+      BLASON_AUTH_PROVIDERS: 'oidc',
+      BLASON_OIDC_ISSUER: 'https://accounts.google.com',
+      BLASON_OIDC_CLIENT_ID: 'id',
+      BLASON_OIDC_CLIENT_SECRET: 'secret',
+    };
+    expect(() => loadAuthConfig(oidc)).toThrow(/BLASON_OIDC_ADMIN_EMAILS/);
+    expect(() => loadAuthConfig({ ...oidc, BLASON_OIDC_DEFAULT_ROLE: 'viewer' })).toThrow(
+      /ALLOWED_DOMAINS/,
+    );
+    const ok = loadAuthConfig({ ...oidc, BLASON_OIDC_ADMIN_EMAILS: 'Boss@Example.com' });
+    expect(ok.oidc?.label).toBe('Google');
+    expect(ok.oidc?.roleEmails.admin).toEqual(['boss@example.com']);
+    expect(() =>
+      loadAuthConfig({ BLASON_AUTH_MODE: 'team', BLASON_AUTH_PROVIDERS: 'saml' }),
+    ).toThrow(/unknown/);
+  });
+
+  it('maps groups and e-mails to the highest role', () => {
+    const mapping = {
+      admin: ['cn=admins,ou=groups,dc=test'],
+      editor: ['CN=Editors, OU=Groups, DC=test'],
+      viewer: [],
+    };
+    expect(roleFromGroups(['cn=editors,ou=groups,dc=test'], mapping)).toBe('editor');
+    expect(
+      roleFromGroups(['cn=editors,ou=groups,dc=test', 'cn=admins,ou=groups,dc=test'], mapping),
+    ).toBe('admin');
+    expect(roleFromGroups(['cn=other,dc=test'], mapping)).toBeNull();
+    expect(normalizeDn('UID=A , OU=People,dc=Test')).toBe('uid=a,ou=people,dc=test');
+    expect(escapeFilterValue('*)(uid=*')).toBe('\\2a\\29\\28uid=\\2a');
+
+    const oidc = loadAuthConfig({
+      BLASON_AUTH_MODE: 'team',
+      BLASON_AUTH_PROVIDERS: 'oidc',
+      BLASON_OIDC_ISSUER: 'https://accounts.google.com',
+      BLASON_OIDC_CLIENT_ID: 'id',
+      BLASON_OIDC_CLIENT_SECRET: 'secret',
+      BLASON_OIDC_ADMIN_EMAILS: 'boss@corp.test',
+      BLASON_OIDC_ALLOWED_DOMAINS: 'corp.test',
+      BLASON_OIDC_DEFAULT_ROLE: 'viewer',
+    }).oidc;
+    if (!oidc) throw new Error('oidc config');
+    expect(roleForEmail('BOSS@corp.test', oidc)).toBe('admin');
+    expect(roleForEmail('anyone@corp.test', oidc)).toBe('viewer');
+    expect(roleForEmail('anyone@evil.test', oidc)).toBeNull();
+  });
+});
+
+describe('API versioning', () => {
+  it('serves /api/v1 and flags the unversioned alias as deprecated', async () => {
+    const h = await createHarness();
+    const v1 = await h.call('GET', '/api/v1/teams');
+    expect(v1.statusCode).toBe(200);
+    expect(v1.headers['api-version']).toBe('v1');
+    expect(v1.headers.deprecation).toBeUndefined();
+    const legacy = await h.call('GET', '/api/teams?page=1');
+    expect(legacy.statusCode).toBe(200);
+    expect(legacy.headers.deprecation).toBe('true');
+    expect(legacy.headers.link).toBe('</api/v1/teams?page=1>; rel="successor-version"');
+  });
+});
+
+describe('sessions and roles', () => {
+  it('requires a sign-in for the API but not for discovery routes', async () => {
+    const { app } = await makeApp();
+    const denied = await app.inject({ url: '/api/v1/teams', headers: { host: HOST } });
+    expect(denied.statusCode).toBe(401);
+    expect(code(denied)).toBe('authentication_required');
+    expect(denied.headers['www-authenticate']).toContain('Bearer');
+
+    const config = await app.inject({ url: '/api/v1/auth/config', headers: { host: HOST } });
+    expect(config.json()).toMatchObject({ mode: 'team', providers: [{ id: 'ldap' }] });
+    const me = await app.inject({ url: '/api/v1/auth/me', headers: { host: HOST } });
+    expect(me.statusCode).toBe(401);
+    const health = await app.inject({ url: '/health', headers: { host: HOST } });
+    expect(health.statusCode).toBe(200);
+  });
+
+  it('rejects wrong passwords, accounts without a role, and login without CSRF headers', async () => {
+    const { app } = await makeApp();
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/ldap/login',
+      headers: browser(),
+      payload: { username: 'alice', password: 'nope' },
+    });
+    expect(wrong.statusCode).toBe(401);
+    expect(wrong.cookies).toHaveLength(0);
+    const noRole = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/ldap/login',
+      headers: browser(),
+      payload: { username: 'nobody', password: 'nobody-pw' },
+    });
+    expect(code(noRole)).toBe('no_role');
+    const empty = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/ldap/login',
+      headers: browser(),
+      payload: { username: 'alice', password: '' },
+    });
+    expect(empty.statusCode).toBe(422);
+    const forged = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/ldap/login',
+      headers: { host: HOST, 'content-type': 'application/json' },
+      payload: { username: 'alice', password: 'alice-pw' },
+    });
+    expect(code(forged)).toBe('origin_required');
+  });
+
+  it('throttles repeated failed logins', async () => {
+    const { app } = await makeApp();
+    const attempt = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/ldap/login',
+        headers: browser(),
+        payload: { username: 'eve', password: 'bad' },
+      });
+    for (let i = 0; i < 10; i += 1) expect((await attempt()).statusCode).toBe(401);
+    expect(code(await attempt())).toBe('login_rate_limited');
+  });
+
+  it('enforces viewer < editor < admin', async () => {
+    const { app } = await makeApp();
+    const vic = await login(app, 'vic');
+    const eve = await login(app, 'eve');
+    const alice = await login(app, 'alice');
+
+    expect(
+      (await app.inject({ url: '/api/v1/teams', headers: { host: HOST, cookie: vic } })).statusCode,
+    ).toBe(200);
+    const viewerWrite = await app.inject({
+      method: 'POST',
+      url: '/api/v1/teams',
+      headers: browser({ cookie: vic }),
+      payload: TEAM,
+    });
+    expect(viewerWrite.statusCode).toBe(403);
+    expect(code(viewerWrite)).toBe('insufficient_role');
+
+    const plan = await app.inject({
+      method: 'POST',
+      url: '/api/v1/teams',
+      headers: browser({ cookie: eve }),
+      payload: TEAM,
+    });
+    expect(plan.statusCode).toBe(201);
+    const editorBackup = await app.inject({
+      method: 'GET',
+      url: '/api/v1/backups',
+      headers: { host: HOST, cookie: eve },
+    });
+    expect(editorBackup.statusCode).toBe(403);
+    const adminBackup = await app.inject({
+      method: 'GET',
+      url: '/api/v1/backups',
+      headers: { host: HOST, cookie: alice },
+    });
+    expect(adminBackup.statusCode).toBe(200);
+    const policy = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/mcp-policy',
+      headers: browser({ cookie: eve }),
+      payload: {},
+    });
+    expect(policy.statusCode).toBe(403);
+  });
+
+  it('ends the session on logout and when an admin disables the user', async () => {
+    const { app, store } = await makeApp();
+    const eve = await login(app, 'eve');
+    const alice = await login(app, 'alice');
+    const logout = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      headers: browser({ cookie: eve }),
+      payload: {},
+    });
+    expect(logout.statusCode).toBe(200);
+    expect(
+      (await app.inject({ url: '/api/v1/teams', headers: { host: HOST, cookie: eve } })).statusCode,
+    ).toBe(401);
+
+    const eve2 = await login(app, 'eve');
+    const token = await createToken(app, eve2, 'read');
+    const eveUser = store.listUsers().find((user) => user.display_name === 'eve');
+    const aliceUser = store.listUsers().find((user) => user.display_name === 'alice');
+    const byEditor = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/auth/users/${aliceUser?.id}`,
+      headers: browser({ cookie: eve2 }),
+      payload: { disabled: true },
+    });
+    expect(byEditor.statusCode).toBe(403);
+    const self = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/auth/users/${aliceUser?.id}`,
+      headers: browser({ cookie: alice }),
+      payload: { disabled: true },
+    });
+    expect(code(self)).toBe('cannot_disable_self');
+    const disabled = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/auth/users/${eveUser?.id}`,
+      headers: browser({ cookie: alice }),
+      payload: { disabled: true },
+    });
+    expect(disabled.statusCode).toBe(200);
+    expect(
+      (await app.inject({ url: '/api/v1/teams', headers: { host: HOST, cookie: eve2 } }))
+        .statusCode,
+    ).toBe(401);
+    const viaToken = await app.inject({
+      url: '/api/v1/teams',
+      headers: { host: HOST, authorization: `Bearer ${token}` },
+    });
+    expect(viaToken.statusCode).toBe(401);
+    const relogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/ldap/login',
+      headers: browser(),
+      payload: { username: 'eve', password: 'eve-pw' },
+    });
+    expect(code(relogin)).toBe('account_disabled');
+  });
+});
+
+describe('API tokens', () => {
+  it('authorises scripts with a Bearer token capped by its scope', async () => {
+    const { app } = await makeApp();
+    const eve = await login(app, 'eve');
+    const read = await createToken(app, eve, 'read');
+    const write = await createToken(app, eve, 'write');
+    expect(read).toMatch(/^blas_/);
+
+    const script = (token: string) => ({ host: HOST, authorization: `Bearer ${token}` });
+    expect((await app.inject({ url: '/api/v1/teams', headers: script(read) })).statusCode).toBe(
+      200,
+    );
+    const readWrite = await app.inject({
+      method: 'POST',
+      url: '/api/v1/teams',
+      headers: { ...script(read), 'content-type': 'application/json' },
+      payload: TEAM,
+    });
+    expect(code(readWrite)).toBe('insufficient_role');
+    // No Origin nor X-Blason-Request: a token is not an ambient credential.
+    const writeOk = await app.inject({
+      method: 'POST',
+      url: '/api/v1/teams',
+      headers: { ...script(write), 'content-type': 'application/json' },
+      payload: TEAM,
+    });
+    expect(writeOk.statusCode, writeOk.body).toBe(201);
+
+    const adminScope = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/tokens',
+      headers: browser({ cookie: eve }),
+      payload: { name: 'trop', scope: 'admin' },
+    });
+    expect(code(adminScope)).toBe('scope_exceeds_role');
+    const mintWithToken = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/tokens',
+      headers: { ...script(write), 'content-type': 'application/json' },
+      payload: { name: 'x', scope: 'read' },
+    });
+    expect(code(mintWithToken)).toBe('session_required');
+  });
+
+  it('never stores the secret and stops a revoked or bogus token', async () => {
+    const { app } = await makeApp();
+    const eve = await login(app, 'eve');
+    const token = await createToken(app, eve, 'read');
+    const list = await app.inject({
+      url: '/api/v1/auth/tokens',
+      headers: { host: HOST, cookie: eve },
+    });
+    expect(list.body).not.toContain(token);
+    const listed = (list.json() as { items: { id: string; prefix: string }[] }).items;
+    expect(listed[0]?.prefix).toBe(token.slice(0, 12));
+
+    const revoke = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/auth/tokens/${listed[0]?.id}`,
+      headers: { host: HOST, origin: ORIGIN, 'x-blason-request': '1', cookie: eve },
+    });
+    expect(revoke.statusCode).toBe(200);
+    const after = await app.inject({
+      url: '/api/v1/teams',
+      headers: { host: HOST, authorization: `Bearer ${token}` },
+    });
+    expect(code(after)).toBe('invalid_token');
+
+    // A bad token is refused even when a valid session cookie rides along.
+    const mixed = await app.inject({
+      url: '/api/v1/teams',
+      headers: { host: HOST, cookie: eve, authorization: 'Bearer blas_bogus' },
+    });
+    expect(mixed.statusCode).toBe(401);
+  });
+
+  it('expires tokens', () => {
+    const store = AuthStore.memory();
+    const user = store.upsertUser(
+      { subject: 's', provider: 'ldap', display_name: 'u', email: null, role: 'editor' },
+      new Date('2030-01-01T00:00:00Z'),
+    );
+    const { token } = store.createToken(
+      user.id,
+      { name: 't', scope: 'read', expiresAt: new Date('2030-01-02T00:00:00Z') },
+      new Date('2030-01-01T00:00:00Z'),
+    );
+    expect(store.resolveToken(token, new Date('2030-01-01T12:00:00Z'))).not.toBeNull();
+    expect(store.resolveToken(token, new Date('2030-01-02T00:00:01Z'))).toBeNull();
+    store.close();
+  });
+});
+
+describe('OIDC login', () => {
+  const issuer = new OAuth2Server();
+  let issuerUrl = '';
+  let email = 'boss@corp.test';
+  let emailVerified = true;
+
+  beforeAll(async () => {
+    await issuer.issuer.keys.generate('RS256');
+    await issuer.start(0, '127.0.0.1');
+    issuerUrl = issuer.issuer.url ?? '';
+    issuer.service.on('beforeTokenSigning', (token) => {
+      token.payload.email = email;
+      token.payload.email_verified = emailVerified;
+      token.payload.name = 'Boss';
+    });
+  });
+  afterAll(async () => {
+    await issuer.stop();
+  });
+
+  function oidcEnv(): Record<string, string> {
+    return {
+      BLASON_AUTH_MODE: 'team',
+      BLASON_AUTH_PROVIDERS: 'oidc',
+      BLASON_OIDC_ISSUER: issuerUrl,
+      BLASON_OIDC_ALLOW_INSECURE_ISSUER: '1',
+      BLASON_OIDC_CLIENT_ID: 'blason',
+      BLASON_OIDC_CLIENT_SECRET: 'secret',
+      BLASON_OIDC_ADMIN_EMAILS: 'boss@corp.test',
+    };
+  }
+
+  async function flow(app: FastifyInstance): Promise<LightMyRequestResponse> {
+    const start = await app.inject({ url: '/api/v1/auth/oidc/start', headers: { host: HOST } });
+    expect(start.statusCode).toBe(302);
+    const authorize = new URL(String(start.headers.location));
+    expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(authorize.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/v1/auth/oidc/callback`);
+    const tx = start.cookies.find((entry) => entry.name === 'blason_oidc');
+    const consent = await fetch(authorize, { redirect: 'manual' });
+    const back = new URL(String(consent.headers.get('location')));
+    return app.inject({
+      url: `${back.pathname}${back.search}`,
+      headers: {
+        host: HOST,
+        'sec-fetch-site': 'cross-site',
+        cookie: `blason_oidc=${tx?.value}`,
+      },
+    });
+  }
+
+  it('signs in a listed, verified e-mail and refuses the rest', async () => {
+    const config = loadConfig(oidcEnv());
+    if (!config.auth.oidc) throw new Error('oidc');
+    const oidc = new OidcProvider(config.auth.oidc, `${ORIGIN}/api/v1/auth/oidc/callback`);
+    const { app } = await makeApp(oidcEnv(), { password: null, oidc });
+
+    email = 'boss@corp.test';
+    emailVerified = true;
+    const ok = await flow(app);
+    expect(ok.statusCode).toBe(302);
+    expect(ok.headers.location).toBe('/');
+    const me = await app.inject({
+      url: '/api/v1/auth/me',
+      headers: { host: HOST, cookie: sessionCookie(ok) },
+    });
+    expect(me.json()).toMatchObject({
+      role: 'admin',
+      user: { email: 'boss@corp.test', provider: 'oidc' },
+    });
+
+    email = 'intruder@corp.test';
+    const stranger = await flow(app);
+    expect(stranger.headers.location).toBe('/?login_error=no_role');
+    expect(stranger.cookies.some((entry) => entry.name === 'blason_session')).toBe(false);
+
+    email = 'boss@corp.test';
+    emailVerified = false;
+    const unverified = await flow(app);
+    expect(unverified.headers.location).toBe('/?login_error=no_role');
+
+    // A callback without the transaction cookie (forged or replayed) fails.
+    const replay = await app.inject({
+      url: '/api/v1/auth/oidc/callback?code=x&state=y',
+      headers: { host: HOST },
+    });
+    expect(replay.headers.location).toBe('/?login_error=invalid_credentials');
+  });
+});
