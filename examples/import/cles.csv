@@ -1,0 +1,4 @@
+Nom;Projet;Application;Équipe;Responsable;Type;Environnement;Permissions;Date d’émission;Date de péremption;Coffre
+Lecture du catalogue;catalogue;github;plateforme;;access_token;production;contents:read;2026-10-01;2027-03-30;https://coffre.example.org/entree/12
+Envoi des factures;facturation;stripe;produit;;api_key;production;invoices:write, customers:read;2026-11-15;2027-11-15;
+Date oubliée;facturation;stripe;produit;;api_key;production;invoices:read;2026-11-15;;

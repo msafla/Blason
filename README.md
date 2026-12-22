@@ -1,130 +1,79 @@
-# <picture><source srcset="docs/brand/blason-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="docs/brand/blason-logo.svg" alt="BLASON" width="320"></picture>
-
-**C**ontrôles, **É**chéances, **N**ormes, **T**raçabilité : **U**n **R**egistre **I**ndépendant, **O**uvert, **N**atif
-
-**C**ontrols, **E**vidence, **N**orms & **T**racking: a **U**nified **R**egister, **I**ndependent, **O**pen, **N**ative
+# <img src="public/favicon.svg" alt="" width="32"> BLASON
 
 [![check](https://github.com/msafla/blason/actions/workflows/check.yml/badge.svg)](https://github.com/msafla/blason/actions/workflows/check.yml)
-[![release](https://img.shields.io/github/v/release/msafla/blason)](https://github.com/msafla/blason/releases)
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-BLASON suit un plan annuel de contrôles cyber et IT, sur votre poste. Il
-répond à trois questions simples : quels contrôles tombent cette année, lesquels
-ont été faits, et avec quelles preuves. Les données restent sur votre machine,
-sans compte, sans SaaS et sans télémétrie.
+Une clé API qui expire coupe un service, et personne ne savait à qui elle était.
+BLASON tient le registre de vos clés sur votre machine : à quoi elles servent,
+qui en répond, quand elles expirent. Il prévient dans Slack avant l'échéance.
+
+**BLASON n'enregistre jamais la clé.** Il garde ses dates, ses permissions et un
+lien vers votre coffre, et refuse une clé collée par erreur.
+
+![Veille](docs/screenshots/veille.png)
 
 ## English summary
 
-BLASON is a local-first app for tracking an annual cyber/IT control plan:
-recurring checks, audited completions, evidence, multi-year trends and CSV/PDF
-exports. It runs single-user in a hardened Docker container on your machine;
-teams can enable LDAP or OpenID Connect (Google) sign-in with viewer, editor
-and admin roles, and scoped API tokens on a versioned `/api/v1`. The signed
-multi-arch image ships with an SBOM and SLSA provenance. Its MCP server (Code
-Mode) lets Claude, Codex, Mistral Vibe or any MCP client do everything the UI
-does, with every write held for human approval.
-MIT licensed; documentation in French.
-
-## À qui il s'adresse
-
-- Responsables sécurité (RSSI), contrôle interne, équipes GRC et IT de petites
-  et moyennes structures.
-- Toute personne qui tient aujourd'hui son plan de contrôles dans un tableur et
-  veut une trace fiable des réalisations et des justificatifs.
-- Les développeurs qui cherchent un exemple complet et durci d'application
-  locale reliée à un assistant IA par MCP.
+BLASON is a self-hosted register of API key *metadata*: owners, permissions,
+expiry dates, never the key itself. It warns the right team in Slack before a
+key expires, tracks each rotation until the old key is revoked, and exposes
+everything through a versioned REST API and an MCP server whose writes wait for
+human approval. Hardened Docker image, no telemetry. MIT licensed; documentation
+in French.
 
 ## Ce que fait l'outil
 
-- **Planifier** : contrôles récurrents (mensuel, trimestriel, semestriel,
-  annuel ou dates choisies), générés automatiquement sur l'année.
-- **Tracer** : chaque réalisation garde sa date, sa conformité, son commentaire
-  et sa référence de preuve. Les corrections sont journalisées.
-- **Prouver** : justificatifs joints (PDF, images, texte), conservés avec leur
-  empreinte SHA-256.
-- **Piloter** : synthèse, tendances sur plusieurs années, couverture des
-  clauses de référentiels (ISO 27001, ISAE 3402…), recherche.
-- **Partager** : exports CSV et rapport PDF ; import depuis un tableur CSV/XLSX.
-- **Protéger** : sauvegardes automatiques et manuelles, restauration encadrée.
-- **Travailler avec une IA** : tout ce que fait l'interface se fait aussi depuis
-  Claude, Codex, Mistral Vibe ou tout client MCP. Le serveur MCP en *Code Mode*
-  donne à l'IA l'API complète, qu'elle appelle depuis un script isolé. Elle lit
-  librement ; chacune de ses écritures est une proposition qui ne s'applique
-  qu'après votre approbation dans l'interface. Lecture seule par défaut.
+- **Prévenir** : 30, 14, 7, 3 et 1 jours avant, le jour même, puis chaque
+  semaine. Seuils réglables. Un arrêt de la machine est rattrapé au redémarrage,
+  avec une seule alerte par clé.
+- **Suivre le renouvellement** : tant que l'ancienne clé fonctionne, BLASON
+  relance jusqu'à sa révocation.
+- **Retrouver** : filtres, historique avant / après, exports CSV et calendrier,
+  import CSV et XLSX.
+- **Travailler avec une IA** : elle lit le registre et propose jusqu'à
+  50 changements à la fois ; vous approuvez ligne par ligne.
+- **Se vérifier** : huit contrôles au démarrage et à la demande.
 
-Les exemples ISO 27001 et ISAE 3402 illustrent le suivi ; ils ne constituent ni
-une évaluation de conformité ni une opinion d'assurance.
+## Démarrer
 
-## Captures d'écran
-
-![Synthèse](docs/screenshots/synthese.png)
-![Plan annuel](docs/screenshots/plan-annuel.png)
-![Tendances](docs/screenshots/tendances.png)
-
-## Démarrer en deux minutes
-
-Prérequis : Linux (amd64 ou arm64) et Docker.
+Prérequis : Linux et Docker, sur une machine qui reste allumée.
 
 ```bash
-mkdir blason && cd blason
-curl -fsSLO https://github.com/msafla/blason/releases/latest/download/compose.yaml
-docker compose up -d
+git clone https://github.com/msafla/blason && cd blason
+mkdir -p secrets && touch secrets/slack.txt   # jeton du bot Slack, facultatif
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
 ```
 
-Ouvrez <http://127.0.0.1:4327>. L'application n'écoute que sur votre machine.
+Ouvrez <http://127.0.0.1:4327> et choisissez votre code. BLASON n'écoute que sur
+votre machine.
 
-Le `compose.yaml` d'une release épingle l'image par son empreinte
-(`ghcr.io/msafla/blason:x.y.z@sha256:…`). L'image est signée avec cosign et
-accompagnée d'un SBOM et d'une provenance SLSA ; les notes de release donnent
-la commande de vérification (cosign 3 ou plus récent). Construire depuis les sources reste possible :
-`git clone` puis
-`docker compose -f compose.yaml -f compose.build.yaml up -d --build`.
-
-Pour servir une équipe (HTTPS, connexion LDAP ou Google, rôles) : voir
-[docs/AUTH.md](docs/AUTH.md).
-
-Pour brancher un assistant IA (Claude Code, Claude Desktop, Codex, Mistral
-Vibe…), tutoriel complet dans [docs/MCP.md](docs/MCP.md) :
-
-```bash
-claude mcp add --transport stdio blason -- \
-  docker exec -i blason /nodejs/bin/node dist/mcp/server.js
-```
-
-**Attention** : les données lues par un assistant IA peuvent être transmises
-par cet assistant à son fournisseur de modèle.
+Une release fournit un `compose.yaml` qui épingle une image signée, avec son
+SBOM ; ses notes donnent la commande de vérification.
 
 ## Documentation
 
-| Document | Pour qui | Contenu |
-| --- | --- | --- |
-| [Notice d'utilisation](docs/NOTICE.md) ([version web](docs/notice.html)) | Utilisateurs | Tour des écrans, usages du quotidien |
-| [Notice de l'API](docs/API.md) | Intégrateurs, scripts | API versionnée `/api/v1` : règles, jetons, exemples, référence des routes |
-| [Authentification](docs/AUTH.md) | Administrateurs | Exposer en HTTPS, OpenLDAP, Google, rôles, jetons d'API |
-| [Serveur MCP](docs/MCP.md) | Utilisateurs d'assistants IA | Tutoriel Claude / Codex / Vibe, opérations, permissions, approbations |
-| [Maintenance](docs/MAINTENANCE.md) | Mainteneurs, contributeurs | Architecture, développement, tests, Docker, CI, publication |
-| [Contribuer](CONTRIBUTING.md) | Contributeurs | Règles et vérifications avant une pull request |
-| [AGENTS.md](AGENTS.md) | Agents de code, développeurs | Carte du dépôt, commandes, règles, recettes pour adapter l'outil |
-| [Sécurité](SECURITY.md) | Tous | Modèle de menace, signalement privé de vulnérabilité |
-| [Historique](CHANGELOG.md) | Tous | Évolutions par version |
+| Document | Contenu |
+| --- | --- |
+| [Notice](docs/NOTICE.md) | Les écrans et les usages du quotidien |
+| [Slack](docs/SLACK.md) | Créer l'app, placer le jeton, comprendre un échec |
+| [IA et MCP](docs/MCP.md) | Claude, Codex, Mistral Vibe, permissions, lots |
+| [API](docs/API.md) | Jetons, règles, exemples, toutes les routes |
+| [Connexion](docs/AUTH.md) | Code local, LDAP, Google, HTTPS, rôles |
+| [Maintenance](docs/MAINTENANCE.md) | Architecture, tests, configuration, publication |
+| [Sécurité](SECURITY.md) | Menaces couvertes, risques restants, signalement |
+| [AGENTS.md](AGENTS.md) | Pour les agents de code |
 
-## Limites assumées
+## Limites
 
-- Mono-utilisateur par défaut. L'authentification (LDAP, OIDC), trois rôles
-  et des jetons d'API s'activent par configuration ; il n'y a pas de droits
-  par plan ni par contrôle.
-- Le journal d'audit trace les modifications mais n'est pas infalsifiable ; il
-  n'a pas valeur de preuve pour un auditeur.
-- Pas de suivi automatique des retards ni de chiffrement applicatif.
-- Linux via Docker uniquement.
-- Projet maintenu par une seule personne, sans support garanti.
-
-Pour un outil GRC multi-utilisateur complet, des projets open source comme
-CISO Assistant (intuitem) ou eramba couvrent un périmètre plus large. BLASON
-se limite volontairement au plan annuel de contrôles et se lit en un
-après-midi : reprenez le code et adaptez-le si votre besoin est proche.
+- Une machine éteinte n'alerte personne.
+- Le détecteur de clés reconnaît les formats connus et les textes aléatoires ;
+  une clé d'un format inconnu peut lui échapper.
+- BLASON ne renouvelle ni ne révoque aucune clé chez l'émetteur.
+- Le registre est lisible par qui lit le disque : chiffrez-le.
+- Linux et Docker seulement ; projet sans support garanti.
 
 ## Licence
 
-Code sous licence MIT ([`LICENSE`](LICENSE)). Police Poppins sous SIL Open Font
-License 1.1 ([`licences/Poppins-OFL.txt`](licences/Poppins-OFL.txt)).
+MIT ([`LICENSE`](LICENSE)). Police Poppins sous SIL Open Font License 1.1
+([`licences/Poppins-OFL.txt`](licences/Poppins-OFL.txt)). BLASON est dérivé de
+CENTURION, sous la même licence.

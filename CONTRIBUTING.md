@@ -2,59 +2,39 @@
 
 *English speakers: issues and pull requests in English are welcome.*
 
-BLASON est maintenu par une seule personne, sans support garanti. Les
-contributions restent bienvenues, surtout les corrections de bugs, les
-améliorations de sécurité et de documentation.
-
-## Avant de commencer
-
-- Une vulnérabilité se signale en privé, jamais dans une issue publique : voir
-  [`SECURITY.md`](SECURITY.md).
-- Pour une évolution importante, ouvrez d'abord une issue pour en discuter. Le
-  périmètre est volontairement réduit (voir « Limites et hors périmètre » dans
-  le [README](README.md)) : un transport MCP réseau, ou une écriture par IA sans
-  approbation humaine, ne seront pas acceptés sans discussion préalable.
-- Vous travaillez avec un agent de code ? [`AGENTS.md`](AGENTS.md) décrit la
-  carte du dépôt, les commandes et les règles à respecter.
+Une vulnérabilité se signale en privé : voir [`SECURITY.md`](SECURITY.md). Pour
+une évolution importante, ouvrez d'abord une issue. Un transport MCP réseau, une
+écriture de l'IA sans approbation ou l'enregistrement d'une clé seront refusés.
 
 ## Environnement
 
-Prérequis : Linux, Node.js 24 LTS (`>=24 <25`) et npm 11. Le fichier `.npmrc`
-active `engine-strict` : une autre version de Node refuse l'installation.
+Linux, Node.js 24, npm 11, Docker et [gitleaks](https://github.com/gitleaks/gitleaks)
+(sinon son image Docker).
 
 ```bash
 npm ci
-npm run dev:demo     # démo reproductible sur http://127.0.0.1:5173
+npx playwright install chromium
+npm run dev:demo     # données fictives, http://127.0.0.1:5173
 ```
 
-## Avant d'ouvrir une pull request
+## Avant une pull request
 
 ```bash
-npm run check        # typecheck + lint + tests
-npm run build
-npm run test:e2e     # après npx playwright install chromium
+npm run verify       # onze étapes, résumé dans test-results/verify.json
 ```
 
-- Ajoutez ou adaptez un test pour tout changement de comportement.
-- Formatez avec `npm run format` (Biome).
-- Messages de commit au format [Conventional Commits](https://www.conventionalcommits.org/fr/)
-  (`feat:`, `fix:`, `docs:`, `ci:`…).
-- Ajoutez une ligne dans la section `[Non publié]` de
-  [`CHANGELOG.md`](CHANGELOG.md) si le changement concerne les utilisateurs.
-- N'ajoutez jamais de données d'instance (base SQLite, sauvegardes,
-  justificatifs, jeton MCP) au dépôt.
+- Un bug corrigé commence par un test qui échoue.
+- Aucun test n'est ignoré, supprimé ou affaibli pour passer.
+- Messages au format [Conventional Commits](https://www.conventionalcommits.org/fr/).
+- Une ligne dans `[Non publié]` de [`CHANGELOG.md`](CHANGELOG.md) si le changement
+  concerne les utilisateurs.
+- Jamais de clé, de jeton ni de donnée réelle dans le dépôt.
 
-## Publier une version (mainteneur)
+## Publier (mainteneur)
 
-1. Mettre à jour `version` dans `package.json` et `package-lock.json`
-   (`npm version --no-git-tag-version <x.y.z>`).
-2. Renommer la section `[Non publié]` du `CHANGELOG.md` en `[x.y.z] - AAAA-MM-JJ`.
-3. Committer, puis pousser un tag annoté `vx.y.z` : le workflow
-   `.github/workflows/release.yml` vérifie que le tag correspond à
-   `package.json`, relance les contrôles et publie la release GitHub avec les
-   notes du changelog.
+1. `npm version --no-git-tag-version <x.y.z>`.
+2. Renommer `[Non publié]` en `[x.y.z] - AAAA-MM-JJ`.
+3. Committer, puis pousser un tag annoté `vx.y.z` : `release.yml` relance
+   `npm run verify`, puis publie l'image signée et la release.
 
-## Licence
-
-En contribuant, vous acceptez que votre contribution soit publiée sous la
-licence MIT du projet.
+Vous acceptez que votre contribution soit publiée sous licence MIT.

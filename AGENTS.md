@@ -1,168 +1,74 @@
 # AGENTS.md — travailler sur BLASON avec un agent de code
 
-Ce fichier s'adresse aux agents de code (Claude Code, Codex, Mistral Vibe,
-Cursor…) et aux personnes qui adaptent BLASON à leur contexte. Il dit où
-sont les choses, comment vérifier un changement, et quelles règles ne doivent
-jamais être cassées. La documentation utilisateur est dans `docs/` ; ce
-fichier ne la remplace pas.
+BLASON est un registre local de **métadonnées** de clés API, jamais des clés. Il
+alerte dans Slack avant l'expiration. La spécification est dans `BLASON.md`, la
+documentation dans `docs/`.
 
-## En bref
+## Avant d'annoncer que c'est terminé
 
-BLASON suit un plan annuel de contrôles cyber et IT : plans, contrôles,
-occurrences générées par un planning, réalisations (FAIT, conformité, preuve),
-justificatifs, clauses, référentiels, synthèse, tendances, exports CSV/PDF,
-sauvegardes. Il est auto-hébergé (Docker), mono-utilisateur par défaut, avec
-connexion LDAP/OIDC, rôles et jetons d'API en option.
+1. Lancez `npm run verify` et collez son résumé dans votre réponse.
+2. N'ignorez, ne supprimez et n'affaiblissez aucun test pour le faire passer.
+3. Un bug corrigé commence par un test qui échoue.
 
-Trois façons d'agir, qui doivent rester **équivalentes** :
-
-1. l'interface web (React) ;
-2. l'API REST versionnée `/api/v1` ;
-3. le serveur MCP en Code Mode (`search_api` + `execute`), dont les écritures
-   sont des propositions approuvées par une personne.
-
-Toute nouvelle fonction se livre sur les trois, ou explique pourquoi non.
-
-## Stack
-
-- Node 24 (`engines: >=24 <25`, `engine-strict`), TypeScript strict, ESM.
-- Serveur : Fastify 5, SQLite via better-sqlite3 (synchrone), zod 4.
-- Web : React 19, Vite, Tailwind v4, composants shadcn dans
-  `src/web/components/ui`.
-- MCP : `@modelcontextprotocol/server` en stdio, sandbox QuickJS/WebAssembly.
-- Tests : Vitest (unitaires, intégration, sécurité, MCP), Playwright (E2E).
-- Lint et format : Biome.
-- Versions de dépendances **exactes** dans `package.json` (pas de `^`).
+`npm run verify -- --only=1,4` lance des étapes choisies pendant le travail ; ce
+n'est pas une preuve. Il faut Node 24, Docker, gitleaks et Chromium
+(`npx playwright install chromium`).
 
 ## Carte du dépôt
 
 | Chemin | Contenu |
 | --- | --- |
-| `src/shared/schemas.ts` | Schémas zod et DTO partagés serveur / web / MCP. **Toute entrée d'API s'y valide.** |
-| `src/shared/limits.ts` | Bornes (TTL d'aperçu, quotas, plafonds) |
-| `src/server/routes/` | Routes HTTP, une par domaine ; minces : valider, déléguer au domaine |
-| `src/server/domain/` | Règles métier (plans, contrôles, planning, réalisations, rapports…) |
-| `src/server/db/` | Ouverture SQLite, `withPlanMutation`, audit, migrations `migrations/NNN_*.sql` |
-| `src/server/http/` | Erreurs typées (`AppError`), en-têtes, gardes (Origin, CSRF, hôte), versionnement `/api/v1` |
-| `src/server/auth/` | LDAP, OIDC, sessions, rôles, jetons d'API (base `auth.sqlite` séparée) |
-| `src/server/mcp/` | Côté backend du MCP : liste des opérations et permissions (`policy.ts`), arguments d'écriture (`write-arguments.ts`), propositions (`proposals.ts`), dispatch |
-| `src/mcp/` | Serveur MCP stdio (processus séparé) : catalogue (`catalog.ts`), Code Mode (`code-mode/`), assainissement des sorties |
-| `src/server/backups/`, `imports/`, `reports/` | Sauvegardes et restauration, import CSV/XLSX, CSV et PDF |
-| `src/web/pages/` | Une page par écran ; `src/web/lib/api.ts` est le seul client HTTP |
-| `tests/` | `unit`, `integration`, `security`, `mcp`, `e2e` |
-| `scripts/` | Démo, captures d'écran, assets de release |
-| `docs/` | Notice, API, AUTH, MCP, maintenance |
-
-## Commandes
-
-```bash
-npm ci
-npm run dev:demo          # démo (données fictives, horloge fixée au 15/04/2028)
-npm run check             # typecheck + lint + tests unitaires/intégration/sécurité/MCP
-npm run build
-npm run test:e2e          # Playwright contre le build de production
-npm run format            # Biome (ne formater que les fichiers touchés)
-```
-
-Sans Node 24 local, tout passe par Docker :
-
-```bash
-docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/app -w /app \
-  node:24-trixie-slim sh -c 'npm ci && npm run check'
-docker run --rm --ipc=host -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/app -w /app \
-  mcr.microsoft.com/playwright:v1.63.0-noble sh -c 'npm run test:e2e'
-```
-
-Un changement est terminé quand `npm run check` **et** `npm run test:e2e`
-passent. Si `data/<dir>.lock` reste après un arrêt brutal, le supprimer
-(verrou d'instance).
+| `src/shared/schemas.ts` | Schémas zod et DTO communs au serveur, au web et au MCP |
+| `src/shared/secret-guard.ts` | Détecteur de clés |
+| `src/server/api/table.ts` | **Tableau des routes** : niveau, schémas, opération MCP. L'OpenAPI, la matrice de droits et `/llms.txt` en dérivent |
+| `src/server/routes/` | Gestionnaires, minces : ils appellent le domaine |
+| `src/server/domain/` | Fiches, versions, annuaire, politiques, connecteurs, synthèse |
+| `src/server/engine/` | Statuts et seuils (`expiry.ts`), alertes, passage du jour |
+| `src/server/notify/` | File d'envoi, registre des envois, messages Slack |
+| `src/server/mcp/` | Opérations (`operations.ts`), propositions, application en une transaction |
+| `src/server/auth/` | Code local, LDAP, OIDC, sessions, jetons (`auth.sqlite`) |
+| `src/server/http/egress.ts` | Seule sortie réseau des alertes |
+| `src/server/db/migrations/` | Schéma SQL |
+| `src/mcp/` | Serveur MCP stdio et bac à sable, processus séparé |
+| `src/web/` | React ; couleurs dans `theme.css` seulement |
+| `tests/` | `static unit db api auth scenarios outages backup mcp e2e` : une étape de `verify` chacun |
 
 ## Règles à ne pas casser
 
-1. **Valider avec zod, en mode strict.** Chaque entrée (corps, query,
-   arguments MCP) passe par `parseInput(Schema, …)` ; un champ inconnu est
-   refusé. Les schémas réutilisables vont dans `src/shared/schemas.ts`.
-2. **Muter un plan via `withPlanMutation`.** Il ouvre la transaction,
-   incrémente `data_revision`, écrit l'audit dans la même transaction et
-   consomme une proposition MCP le cas échéant. Pas d'`UPDATE` métier en
-   dehors.
-3. **Tout auditer.** Chaque modification métier écrit un `audit_events` avec
-   avant / après. La source (`api`, `mcp`, `import`, `system`) et l'acteur
-   viennent du contexte, jamais de la requête.
-4. **Une IA ne modifie rien seule.** Une écriture MCP crée une proposition ;
-   seule l'approbation dans l'interface l'applique. Ne jamais exposer par MCP :
-   approbation, permissions MCP, comptes, jetons, sauvegardes, restauration.
-5. **Sécurité HTTP.** Les écritures navigateur exigent `Origin` correct et
-   `X-Blason-Request: 1` ; l'hôte est vérifié ; en mode équipe, rôle minimal
-   par route dans `src/server/auth/plugin.ts` (`requiredRole`). Ne pas
-   affaiblir ces gardes pour faire passer un test.
-6. **Schéma de base** : une migration `NNN_nom.sql` par changement, jamais de
-   modification d'une migration publiée ; incrémenter `CURRENT_SCHEMA_VERSION`
-   dans `src/server/db/migrate.ts`.
-7. **Pas de réseau au runtime**, sauf LDAP/OIDC configurés. Pas de télémétrie.
-8. **Données des tests** : fictives. Jamais de secret, jeton ou donnée réelle
-   dans le dépôt (`gitleaks` tourne avant chaque push).
+1. **Aucune clé n'entre.** Tout champ texte passe par le détecteur. La valeur
+   refusée n'apparaît ni dans la réponse, ni dans l'audit, ni dans un journal.
+2. **Pas de réseau**, sauf `slack.com` par `egress.ts`, et LDAP ou OIDC configurés.
+3. **Une IA n'approuve rien.** Approbations, permissions MCP, connecteurs,
+   comptes, jetons, sauvegardes et imports restent hors MCP, avec un motif dans
+   le tableau des routes.
+4. **Toute écriture passe par `withRegistryMutation`** : transaction, révision,
+   audit et événements ensemble.
+5. **Pas d'attente dans une transaction** : better-sqlite3 est synchrone.
+6. **Le temps vient de `rt.clock`**, et le jour civil du fuseau de l'instance.
+   Aucun test n'attend, ni n'écrit dans un vrai Slack.
+7. **Migrations** : jamais modifier une migration publiée.
+8. **Dépendances** en versions exactes.
 
-## Recettes
+## Recette : ajouter une opération
 
-### Ajouter une fonction métier
-
-1. Schéma d'entrée dans `src/shared/schemas.ts`.
-2. Logique dans `src/server/domain/…` (via `withPlanMutation` si elle modifie
-   un plan).
-3. Route dans `src/server/routes/…` ; elle est servie sous `/api/v1`
-   automatiquement.
-4. Interface dans `src/web/pages/…` via `src/web/lib/api.ts`.
-5. Opération MCP (recette suivante).
-6. Tests : intégration (route), sécurité si la surface change, MCP, et E2E si
-   l'interface change (`tests/e2e/full-tour.spec.ts` parcourt tout).
-7. Docs : `docs/API.md`, `docs/NOTICE.md` (+ `docs/notice.html`),
-   `docs/MCP.md` ; ligne dans `CHANGELOG.md` sous `[Non publié]`.
-
-### Ajouter une opération MCP
-
-- **Lecture** : ajouter le nom dans `READ_ONLY_TOOLS` et sa permission dans
-  `TOOL_PERMISSION` (`src/server/mcp/policy.ts`), sa résolution vers une route
-  `GET` dans `resolveTool`, puis sa définition dans `READ_DEFS`
-  (`src/mcp/catalog.ts`) avec un schéma d'entrée strict et un schéma de sortie
-  (la sortie est projetée dessus : un champ absent du schéma n'atteint jamais
-  l'assistant).
-- **Écriture** : ajouter le nom dans `WRITE_TOOLS` et `TOOL_PERMISSION`, ses
-  arguments dans `src/server/mcp/write-arguments.ts`, un cas dans `prepare()`
-  de `src/server/mcp/proposals.ts` (validation, diff avant / après, route
-  cible) et sa description dans `WRITE_DESCRIPTIONS` (`src/mcp/catalog.ts`).
-  Ajouter son libellé dans `PROPOSAL_LABELS` (`src/web/pages/Settings.tsx`).
-- `tests/mcp/full-operations.test.ts` vérifie que le catalogue de
-  l'adaptateur et la liste du backend restent identiques et que chaque
-  écriture passe par une proposition : l'étendre.
-
-### Adapter BLASON à son organisation
-
-- **Référentiels** : catalogue ouvert ; un slug inconnu (`nis2`,
-  `politique_interne`…) est créé à l'import ou à la création d'un contrôle.
-  Alias et libellés connus (`ISO 27001` → `iso_27001`…) :
-  `src/server/domain/referentials.ts`.
-- **Plan existant** : import CSV/XLSX (exemples dans `examples/import/`).
-- **Identité** : LDAP ou OIDC par variables d'environnement, voir
-  `docs/AUTH.md`.
-- **Charte** : couleurs et typographie dans `src/web/styles.css` et
-  `DESIGN.md`, logo dans `docs/brand/`, icône dans `public/favicon.svg`.
-- **Démo** : `scripts/demo-data.ts`.
-
-## Travailler avec un modèle local
-
-Pour garder les données chez soi, le serveur MCP fonctionne avec un modèle
-local, à condition que l'hôte MCP sache l'utiliser : par exemple Mistral Vibe
-ou Codex configurés sur un serveur compatible OpenAI (Ollama, LM Studio,
-llama.cpp, vLLM) qui sert un modèle capable d'appeler des outils et d'écrire du
-JavaScript (Qwen, Mistral, Devstral…). Le Code Mode aide les petits modèles :
-deux outils seulement, et une API décrite en TypeScript.
+1. Schéma d'entrée strict et DTO dans `src/shared/schemas.ts`.
+2. Fonction dans `src/server/domain/`, avec `withRegistryMutation` si elle écrit.
+3. Ligne dans `ROUTES` (`src/server/api/table.ts`) : méthode, chemin, niveau,
+   schémas, et `mcp: ops('nom')` ou un motif d'exclusion.
+4. Gestionnaire dans `src/server/routes/`. Le serveur refuse de démarrer si le
+   tableau et les gestionnaires diffèrent.
+5. Opération MCP dans `src/server/mcp/operations.ts`, avec sa permission et sa
+   description.
+6. Écran dans `src/web/pages/`, par `src/web/lib/api.ts`, avec son libellé dans
+   `OPERATIONS` (`src/web/pages/settings/Approvals.tsx`).
+7. Tests : un cas de réussite et un cas refusé dans `tests/api/routes.test.ts` et
+   `tests/mcp/operations.test.ts` (ils échouent tant que la route ou l'opération
+   n'a pas son cas) ; un pas dans `tests/e2e/full-tour.spec.ts`, qui échoue si un
+   bouton n'est jamais pressé.
+8. `docs/API.md`, `docs/MCP.md`, `CHANGELOG.md`.
 
 ## Style
 
-- Interface, documentation et messages d'erreur visibles en **français** ;
-  code, identifiants et commentaires en **anglais**.
-- Commentaires : le *pourquoi*, pas le *quoi*.
-- Commits : Conventional Commits (`feat:`, `fix:`, `docs:`…), un sujet par
-  commit.
-- Ne reformater que les fichiers modifiés (`npx biome check --write <fichiers>`).
+Interface et documentation en français ; code et commentaires en anglais. Un
+commentaire dit pourquoi, pas quoi. Conventional Commits. Formatage :
+`npx biome check --write <fichiers>`.
