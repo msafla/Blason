@@ -12,7 +12,11 @@ mkdirSync(OUT, { recursive: true });
 const server = spawn(join('node_modules', '.bin', 'tsx'), ['tests/e2e/server.ts'], {
   stdio: 'inherit',
 });
-const browser = await chromium.launch();
+// The language of date fields comes from the browser, not from the page.
+const browser = await chromium.launch({
+  args: ['--lang=fr-FR'],
+  env: { ...process.env, LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr' },
+});
 try {
   for (let turn = 0; ; turn += 1) {
     if (

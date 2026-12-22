@@ -19,6 +19,11 @@ Chaque minute, BLASON vérifie si le passage du jour est dû : il calcule les
 alertes et écrit les messages dans la même transaction, puis les envoie. Un jour
 manqué est rattrapé au démarrage.
 
+Une seule instance peut ouvrir un répertoire de données. Après un arrêt brutal
+(coupure, `docker kill`), son verrou reste valable 30 secondes : le conteneur
+redémarre avec `instance_already_running`, puis repart seul en moins d'une
+minute, sans perte.
+
 ## Configuration
 
 | Variable | Défaut | Rôle |

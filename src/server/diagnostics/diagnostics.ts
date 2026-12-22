@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CredentialCreateSchema, type DiagnosticsDto } from '../../shared/schemas';
-import { backupDir, verifySqliteFile } from '../backups/catalog';
+import { backupDir, listManifests, verifySqliteFile } from '../backups/catalog';
 import { localMoment } from '../clock';
 import { CURRENT_SCHEMA_VERSION } from '../db/migrate';
 import { addDays } from '../domain/civil-date';
@@ -205,6 +205,7 @@ function checkRights(rt: Runtime): Verdict {
     'auth.sqlite',
     'delivery-ledger.sqlite',
     join('runtime', 'mcp-token'),
+    ...listManifests(rt.dataDir).map(({ id }) => join('backups', `${id}.sqlite`)),
   ].filter((name) => existsSync(join(rt.dataDir, name)));
   const open = files.filter((name) => (statSync(join(rt.dataDir, name)).mode & 0o077) !== 0);
   return open.length === 0

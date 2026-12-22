@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type RestorePhase, recoverOnStartup } from '../../src/server/backups/recovery';
 import { restoreBackup } from '../../src/server/backups/restore';
-import type { AlertDto, CredentialDto } from '../../src/shared/schemas';
+import type { AlertDto, CredentialDto, DiagnosticsDto } from '../../src/shared/schemas';
 import {
   connector,
   createHarness,
@@ -31,6 +31,30 @@ async function restore(h: Harness, id: string) {
 }
 
 describe('backup and restore', () => {
+  it('keeps backup files for the owner only, without leftovers', async () => {
+    const h = await ready();
+    const dir = join(h.rt.dataDir, 'backups');
+    const state = () =>
+      readdirSync(dir).map((name) => [
+        name.replace(/^[^.]+/, ''),
+        (statSync(join(dir, name)).mode & 0o777).toString(8),
+      ]);
+    const id = await save(h);
+    expect(state().sort()).toEqual([
+      ['.json', '600'],
+      ['.sqlite', '600'],
+    ]);
+    await restore(h, id);
+    for (const [suffix, mode] of state()) {
+      expect(suffix).toMatch(/^\.(json|sqlite)$/);
+      expect(mode).toBe('600');
+    }
+    chmodSync(join(dir, `${id}.sqlite`), 0o644);
+    const { checks } = await h.ok<DiagnosticsDto>('POST', '/diagnostics/run', {});
+    const told = checks.filter((check) => check.detail.includes(`${id}.sqlite`));
+    expect(told.map((check) => check.status)).toEqual(['failed']);
+  });
+
   it('A18: alerts already sent do not leave again', async () => {
     const h = await ready();
     await createKey(h, {}, { expires_on: '2026-12-25' });

@@ -19,7 +19,7 @@ Première version, dérivée de CENTURION 1.2.0.
   rattrapage après un arrêt.
 - App Slack, file d'envoi persistante, résumé du lundi.
 - API `/api/v1`, `/openapi.json`, `/llms.txt`, flux d'événements à curseur.
-- 38 opérations MCP, lots de 50 lignes approuvés ligne par ligne.
+- 38 opérations MCP, plus des lots de 50 lignes approuvés ligne par ligne.
 - Trois modes de connexion : code local, équipe (LDAP, OpenID Connect), ouvert.
 - Import CSV et XLSX, exports CSV et calendrier, sauvegardes et restauration.
 - Autocontrôle au démarrage et à la demande.

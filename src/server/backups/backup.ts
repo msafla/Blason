@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import Database from 'better-sqlite3';
+import { ensurePrivateFile } from '../db/database';
 import type { Runtime } from '../runtime';
 import { ensurePrivateDir } from '../storage/paths';
 import {
@@ -24,7 +26,12 @@ export async function createBackup(runtime: Runtime, reason: BackupReason): Prom
   const id = randomUUID();
   const sqlitePath = backupSqlitePath(runtime.dataDir, id);
 
+  ensurePrivateFile(sqlitePath);
   await runtime.db.db.backup(sqlitePath);
+  // One self-contained file: in WAL mode, each read would leave -wal and -shm beside it.
+  const copy = new Database(sqlitePath);
+  copy.pragma('journal_mode = DELETE');
+  copy.close();
   const schemaVersion = verifySqliteFile(sqlitePath);
   const sha256 = sha256File(sqlitePath);
   const manifest = {
