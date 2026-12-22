@@ -43,7 +43,8 @@
     "check": "npm run typecheck && npm run lint && vitest run",
     "audit:deps": "npm audit --omit=dev --audit-level=high",
     "capture": "node scripts/capture-screenshots.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "reset-code": "node dist/server/reset-code.js"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",
@@ -57,7 +58,6 @@
     "better-sqlite3": "13.0.3",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "cn": "0.4.0",
     "csv-parse": "7.0.3",
     "exceljs": "4.4.0",
     "fastify": "5.12.8",
@@ -88,7 +88,6 @@
     "@vitejs/plugin-react": "6.1.1",
     "esbuild": "0.28.2",
     "oauth2-mock-server": "9.3.0",
-    "shadcn": "4.21.1",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.15",
     "typescript": "7.0.2",

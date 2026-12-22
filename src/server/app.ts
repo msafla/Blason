@@ -53,16 +53,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   registerApiVersioning(app);
+  const now = deps.now ?? (() => new Date());
   registerSecurityHeaders(app, config);
   registerGuards(app, config);
   registerErrorHandler(app);
   enforceTable(app);
-  await registerAuth(
-    app,
-    config,
-    deps.auth ?? createAuthServices(config, runtime.dataDir),
-    deps.now ?? (() => new Date()),
-  );
+  await registerAuth(app, config, deps.auth ?? createAuthServices(config, runtime.dataDir), now);
 
   await app.register(multipart, {
     limits: { fileSize: UPLOAD_LIMIT_BYTES, files: 1, fields: 10, fieldSize: 16 * 1024 },
@@ -70,7 +66,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const outbox = deps.outbox ?? new Outbox(runtime);
   registerRegistryRoutes(app, runtime);
   registerAlertRoutes(app, runtime, outbox);
-  registerInstanceRoutes(app, runtime, outbox);
+  registerInstanceRoutes(app, runtime, outbox, now);
 
   if (existsSync(config.webDistDir)) {
     await app.register(fastifyStatic, { root: config.webDistDir });

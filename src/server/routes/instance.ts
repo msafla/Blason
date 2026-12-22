@@ -38,7 +38,12 @@ function sameSecret(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function registerInstanceRoutes(app: FastifyInstance, rt: Runtime, outbox: Outbox): void {
+export function registerInstanceRoutes(
+  app: FastifyInstance,
+  rt: Runtime,
+  outbox: Outbox,
+  now: () => Date,
+): void {
   // --- Service ---------------------------------------------------------------------
   route(app, rt, 'health', () => {
     if (rt.gate.isMaintenance()) {
@@ -135,7 +140,7 @@ export function registerInstanceRoutes(app: FastifyInstance, rt: Runtime, outbox
   };
   route(app, rt, 'proposals.approve', ({ request, params, body }) => {
     assertSignIn();
-    requireRecentCode(request, rt.config, new Date());
+    requireRecentCode(request, rt.config, now());
     return approveProposal(rt, params.id, body.items);
   });
   route(app, rt, 'proposals.reject', ({ params }) => {

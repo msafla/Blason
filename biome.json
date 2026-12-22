@@ -1,17 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
   "files": {
-    "includes": [
-      "src/**",
-      "scripts/**",
-      "tests/**",
-      "*.ts",
-      "*.mjs",
-      "!src/web/components/ui",
-      "!src/server/reports/components",
-      "!src/server/reports/lib",
-      "!src/server/reports/types"
-    ]
+    "includes": ["src/**", "scripts/**", "tests/**", "*.ts", "*.mjs", "!src/web/components/ui"]
   },
   "linter": {
     "enabled": true,

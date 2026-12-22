@@ -3,7 +3,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-const BACKEND = 'http://127.0.0.1:4327';
+// The backend only knows its own origin: present the proxy's requests as such.
+const BACKEND = {
+  target: 'http://127.0.0.1:4327',
+  changeOrigin: true,
+  headers: { origin: 'http://127.0.0.1:4327' },
+};
 
 export default defineConfig({
   root: '.',
@@ -19,7 +24,6 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': BACKEND,
-      '/internal': BACKEND,
       '/health': BACKEND,
     },
   },

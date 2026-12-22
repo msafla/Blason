@@ -1,263 +1,263 @@
-import { LogOut } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
-import type { Page, PlanDto } from '../shared/schemas';
-import { BrandMark } from './components/BrandMark';
-import { api } from './lib/api';
+import { LogOut, Plus, Search } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AuthContext,
-  type AuthState,
-  type AuthUser,
-  canFor,
-  ROLE_LABELS,
-  type Role,
-  useAuth,
-} from './lib/auth-context';
-import { PlanContext, type PlanState } from './lib/plan-context';
-import { AnnualPlan } from './pages/AnnualPlan';
-import { ArchivedControls } from './pages/ArchivedControls';
-import { ControlDetail } from './pages/ControlDetail';
-import { Trends } from './pages/Trends';
+  BrowserRouter,
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import type { SummaryDto } from '../shared/schemas';
+import { BrandMark } from './components/BrandMark';
+import { Banner, Empty } from './components/kit';
+import { api } from './lib/api';
+import { messageOf, plural } from './lib/format';
+import { useResource } from './lib/hooks';
+import { type AuthConfig, type Me, SessionProvider, useSession } from './lib/session';
+import { Alerts } from './pages/Alerts';
+import { Archives } from './pages/Archives';
+import { Credential } from './pages/Credential';
+import { Credentials } from './pages/Credentials';
+import { ProjectsPage, TeamsPage } from './pages/Directory';
 import { Import } from './pages/Import';
-import { Login, type Provider } from './pages/Login';
-import { References } from './pages/References';
-import { Reporting } from './pages/Reporting';
-import { Search } from './pages/Search';
+import { NewCredential } from './pages/NewCredential';
+import { Rotate } from './pages/Rotate';
 import { Settings } from './pages/Settings';
-import { Summary } from './pages/Summary';
+import { SignIn } from './pages/SignIn';
+import { Watch } from './pages/Watch';
 
 const NAV = [
-  { to: '/', label: 'Synthèse' },
-  { to: '/search', label: 'Recherche' },
-  { to: '/plan', label: 'Plan annuel' },
-  { to: '/trends', label: 'Tendances' },
-  { to: '/references', label: 'Référentiels' },
-  { to: '/archived', label: 'Archivés' },
-  { to: '/reporting', label: 'Reporting' },
-  { to: '/import', label: 'Import' },
-  { to: '/settings', label: 'Paramètres' },
-];
-
-function initials(name: string): string {
-  const parts = name.split(/[\s@.]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
-}
-
-type Session = {
-  mode: 'none' | 'enabled';
-  user: AuthUser | null;
-  role: Role | null;
-  providers: Provider[];
-};
+  ['/', 'Veille'],
+  ['/credentials', 'Clés'],
+  ['/alerts', 'Alertes'],
+  ['/projects', 'Projets'],
+  ['/teams', 'Équipes'],
+  ['/archives', 'Archives'],
+  ['/import', 'Import'],
+  ['/settings', 'Paramètres'],
+] as const;
 
 export function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [bootError, setBootError] = useState<string | null>(null);
+  const [config, setConfig] = useState<AuthConfig | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadSession = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      const [me, config] = await Promise.all([
-        api.get<{ mode: Session['mode']; user: AuthUser | null; role: Role | null }>(
-          '/api/v1/auth/me',
-        ),
-        api.get<{ providers: Provider[] }>('/api/v1/auth/config'),
-      ]);
-      setSession({ mode: me.mode, user: me.user, role: me.role, providers: config.providers });
+      const next = await api.get<AuthConfig>('/auth/config');
+      setConfig(next);
+      setMe(next.setup_required ? null : await api.get<Me>('/auth/me').catch(() => null));
+      setError(null);
     } catch (cause) {
-      setBootError(String(cause));
+      setError(messageOf(cause));
     }
   }, []);
-
   useEffect(() => {
-    void loadSession();
-    const onLost = () => void loadSession();
-    window.addEventListener('blason:unauthenticated', onLost);
-    return () => window.removeEventListener('blason:unauthenticated', onLost);
-  }, [loadSession]);
+    void load();
+    const signedOut = () => setMe(null);
+    window.addEventListener('blason:signed-out', signedOut);
+    return () => window.removeEventListener('blason:signed-out', signedOut);
+  }, [load]);
 
-  if (bootError) {
+  if (error) {
     return (
-      <p className="p-6 text-sm text-red-700" role="alert">
-        {bootError}
-      </p>
+      <main className="mx-auto max-w-xl p-6">
+        <Banner
+          tone="danger"
+          action={
+            <Button size="sm" variant="outline" onClick={() => void load()}>
+              Réessayer
+            </Button>
+          }
+        >
+          {error}
+        </Banner>
+      </main>
     );
   }
-  if (!session) return null;
-  if (session.mode === 'enabled' && !session.user) {
-    return <Login providers={session.providers} onSignedIn={() => void loadSession()} />;
-  }
-
-  const auth: AuthState = {
-    mode: session.mode,
-    user: session.user,
-    role: session.role,
-    can: (role) => canFor(session.role, role),
-    logout: async () => {
-      await api.post('/api/v1/auth/logout');
-      await loadSession();
-    },
-  };
+  if (!config) return null;
+  if (!me) return <SignIn config={config} onSignedIn={() => void load()} />;
   return (
-    <AuthContext.Provider value={auth}>
-      <Workspace />
-    </AuthContext.Provider>
+    <BrowserRouter useTransitions={false}>
+      <Shell me={me} onSignedOut={() => void load()} />
+    </BrowserRouter>
   );
 }
 
-function Workspace() {
-  const auth = useAuth();
-  const [plans, setPlans] = useState<PlanDto[]>([]);
-  const [referentials, setReferentials] = useState<{ slug: string; label: string }[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(() =>
-    localStorage.getItem('blason.plan'),
+function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
+  const { data: summary, reload } = useResource<SummaryDto>('/summary');
+  const { pathname } = useLocation();
+
+  // Counters follow the person from screen to screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new address is the signal
+  useEffect(() => {
+    void reload();
+  }, [pathname, reload]);
+
+  const session = useMemo(
+    () => ({
+      me,
+      canWrite: me.role !== 'viewer',
+      isAdmin: me.role === 'admin',
+      summary,
+      today: summary?.today ?? new Date().toISOString().slice(0, 10),
+      refresh: () => void reload(),
+      signOut: async () => {
+        await api.post('/auth/logout').catch(() => undefined);
+        onSignedOut();
+      },
+    }),
+    [me, summary, reload, onSignedOut],
   );
-  const [error, setError] = useState<string | null>(null);
-
-  const reloadPlans = useCallback(async () => {
-    const [page, catalog] = await Promise.all([
-      api.get<Page<PlanDto>>('/api/v1/plans', { page_size: 100 }),
-      api.get<{ slug: string; label: string }[]>('/api/v1/referentials'),
-    ]);
-    setPlans(page.items);
-    setReferentials(catalog);
-    setSelectedId((current) => {
-      if (current && page.items.some((plan) => plan.id === current)) return current;
-      const currentYear = new Date().getFullYear();
-      const preferred = page.items.find((plan) => plan.year === currentYear) ?? page.items[0];
-      return preferred?.id ?? null;
-    });
-  }, []);
-
-  useEffect(() => {
-    reloadPlans().catch((cause: unknown) => setError(String(cause)));
-  }, [reloadPlans]);
-
-  useEffect(() => {
-    if (selectedId) localStorage.setItem('blason.plan', selectedId);
-  }, [selectedId]);
-
-  const plan = plans.find((entry) => entry.id === selectedId) ?? null;
-  const labelBySlug = new Map(referentials.map((entry) => [entry.slug, entry.label]));
-  const labelOf = (slug: string): string => labelBySlug.get(slug) ?? slug;
-  const value: PlanState = {
-    plans,
-    plan,
-    referentials,
-    labelOf,
-    reloadPlans,
-    selectPlan: setSelectedId,
-  };
-
   return (
-    <PlanContext.Provider value={value}>
-      <BrowserRouter>
-        <div className="app-backdrop min-h-full text-[var(--color-ink)]">
-          <a href="#contenu" className="skip-link">
-            Aller au contenu
-          </a>
-          <header className="glass sticky top-0 z-40 border-b">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3 lg:flex-nowrap">
-              <div className="flex shrink-0 items-center gap-2.5 text-[var(--color-brand-primary)]">
-                <BrandMark className="h-7.5 w-7.5" />
-                <span className="text-lg font-semibold tracking-tight">BLASON</span>
-              </div>
-              <nav
-                aria-label="Navigation principale"
-                className="-mx-1 flex min-w-0 gap-0.5 overflow-x-auto px-1 py-1 text-sm max-lg:order-last max-lg:w-full"
-              >
-                {NAV.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.to === '/'}
-                    className={({ isActive }) =>
-                      `shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 2xl:px-2.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${
-                        isActive
-                          ? 'bg-[var(--color-brand-primary)] text-white'
-                          : 'text-[var(--color-text-secondary)] hover:bg-[rgb(69_29_199/0.08)] hover:text-[var(--color-brand-primary)]'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                ))}
-              </nav>
-              <label className="ml-auto flex shrink-0 items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                <span className="sr-only">Plan</span>
-                <select
-                  aria-label="Choix du plan"
-                  className="max-w-36 min-[1400px]:max-w-44 rounded-full border border-[var(--color-border-brand)] bg-white/80 px-3 py-1.5 text-sm text-[var(--color-ink)]"
-                  value={plan?.id ?? ''}
-                  onChange={(event) => setSelectedId(event.target.value)}
-                >
-                  {plans.length === 0 ? <option value="">Aucun plan</option> : null}
-                  {plans.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {auth.user ? (
-                <div className="flex shrink-0 items-center gap-1 text-sm">
-                  <span
-                    className="flex items-center gap-2"
-                    title={`${auth.user.display_name} · ${auth.role ? ROLE_LABELS[auth.role] : ''}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="grid h-7 w-7 place-items-center rounded-full bg-[var(--color-brand-primary)] text-xs font-semibold text-white"
-                    >
-                      {initials(auth.user.display_name)}
-                    </span>
-                    <span className="sr-only 2xl:not-sr-only 2xl:text-[var(--color-text-secondary)]">
-                      {auth.user.display_name} ·{' '}
-                      <span className="font-medium text-[var(--color-ink)]">
-                        {auth.role ? ROLE_LABELS[auth.role] : ''}
-                      </span>
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Se déconnecter"
-                    title="Se déconnecter"
-                    className="grid h-8 w-8 place-items-center rounded-full text-[var(--color-brand-primary)] outline-none hover:bg-[rgb(69_29_199/0.08)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-                    onClick={() => void auth.logout()}
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </header>
+    <SessionProvider value={session}>
+      <a href="#contenu" className="skip-link">
+        Aller au contenu
+      </a>
+      <Header />
+      <main
+        id="contenu"
+        tabIndex={-1}
+        className="mx-auto max-w-7xl space-y-6 px-4 py-6 outline-none sm:px-6"
+      >
+        <Banners />
+        <Routes>
+          <Route path="/" element={<Watch />} />
+          <Route path="/credentials" element={<Credentials />} />
+          <Route path="/credentials/new" element={<NewCredential />} />
+          <Route path="/credentials/:id" element={<Credential />} />
+          <Route path="/credentials/:id/rotate" element={<Rotate />} />
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/teams" element={<TeamsPage />} />
+          <Route path="/alerts" element={<Alerts />} />
+          <Route path="/archives" element={<Archives />} />
+          <Route path="/import" element={<Import />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/:section" element={<Settings />} />
+          <Route path="*" element={<Empty title="Cette page n’existe pas." />} />
+        </Routes>
+      </main>
+    </SessionProvider>
+  );
+}
 
-          {error ? (
-            <p className="mx-auto max-w-7xl px-6 py-3 text-sm text-red-700" role="alert">
-              {error}
-            </p>
+function Header() {
+  const { me, canWrite, summary, signOut } = useSession();
+  const navigate = useNavigate();
+  const search = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const text = String(new FormData(event.currentTarget).get('search') ?? '').trim();
+    navigate(text ? `/credentials?search=${encodeURIComponent(text)}` : '/credentials');
+  };
+  const counts: Record<string, number> = {
+    '/alerts': summary?.open_alerts ?? 0,
+    '/settings': summary?.pending_proposals ?? 0,
+  };
+  return (
+    <header className="glass sticky top-0 z-40 border-b">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+        <Link to="/" className="flex items-center gap-2 text-brand">
+          <BrandMark className="size-7" />
+          <span className="text-lg font-semibold">BLASON</span>
+        </Link>
+        <nav
+          aria-label="Navigation principale"
+          className="flex min-w-0 gap-1 overflow-x-auto py-1 max-xl:order-last max-xl:w-full"
+        >
+          {NAV.map(([to, label]) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) =>
+                `rounded-full px-3 py-1.5 text-sm whitespace-nowrap ${
+                  isActive ? 'bg-brand text-on-brand' : 'text-quiet hover:bg-hover hover:text-brand'
+                }`
+              }
+            >
+              {label}
+              {counts[to] ? <span className="ml-1.5 font-semibold">{counts[to]}</span> : null}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <form onSubmit={search} className="relative">
+            <Search className="absolute top-2.5 left-3 size-4 text-quiet" aria-hidden="true" />
+            <input
+              name="search"
+              type="search"
+              aria-label="Chercher une clé"
+              placeholder="Chercher"
+              className="h-9 w-36 rounded-full border border-input bg-surface pr-3 pl-9 text-sm sm:w-44"
+            />
+          </form>
+          {canWrite ? (
+            <Button asChild>
+              <Link to="/credentials/new">
+                <Plus aria-hidden="true" />
+                Nouvelle clé
+              </Link>
+            </Button>
           ) : null}
-
-          <main id="contenu" tabIndex={-1} className="mx-auto max-w-7xl px-6 py-8 outline-none">
-            {auth.mode === 'enabled' && !auth.can('editor') ? (
-              <p className="mb-6 rounded-md border border-[var(--color-border-brand)] bg-white/70 px-3 py-2 text-sm text-[var(--color-text-secondary)]">
-                Accès en lecture seule : les modifications seront refusées.
-              </p>
-            ) : null}
-            <Routes>
-              <Route path="/" element={<Summary />} />
-              <Route path="/search" element={<Search />} />
-              <Route path="/plan" element={<AnnualPlan />} />
-              <Route path="/trends" element={<Trends />} />
-              <Route path="/control/:controlId" element={<ControlDetail />} />
-              <Route path="/references" element={<References />} />
-              <Route path="/archived" element={<ArchivedControls />} />
-              <Route path="/reporting" element={<Reporting />} />
-              <Route path="/import" element={<Import />} />
-              <Route path="/settings" element={<Settings />} />
-            </Routes>
-          </main>
+          {me.mode === 'open' ? null : (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={`Se déconnecter (${me.user?.display_name ?? ''})`}
+              aria-label="Se déconnecter"
+              onClick={() => void signOut()}
+            >
+              <LogOut aria-hidden="true" />
+            </Button>
+          )}
         </div>
-      </BrowserRouter>
-    </PlanContext.Provider>
+      </div>
+    </header>
+  );
+}
+
+function Banners() {
+  const { me, summary, isAdmin } = useSession();
+  const { data: latest } = useResource<{ status?: string } | null>(
+    isAdmin ? '/diagnostics/latest' : null,
+  );
+  const dead = summary?.dead_deliveries ?? 0;
+  return (
+    <div className="space-y-2 empty:hidden">
+      {me.mode === 'open' ? (
+        <Banner tone="warning">
+          Mode sans connexion : tout programme de cette machine peut modifier le registre. Les
+          écritures de l’IA sont désactivées.
+        </Banner>
+      ) : null}
+      {dead > 0 ? (
+        <Banner
+          tone="danger"
+          action={
+            <Link className="font-semibold underline" to="/alerts?vue=envois">
+              Voir les envois
+            </Link>
+          }
+        >
+          {plural(dead, 'alerte n’est pas partie', 'alertes ne sont pas parties')} vers Slack.
+        </Banner>
+      ) : null}
+      {latest?.status === 'failed' ? (
+        <Banner
+          tone="danger"
+          action={
+            <Link className="font-semibold underline" to="/settings/verification">
+              Voir le détail
+            </Link>
+          }
+        >
+          L’autocontrôle a trouvé un problème.
+        </Banner>
+      ) : null}
+      {me.role === 'viewer' ? <Banner tone="neutral">Accès en lecture seule.</Banner> : null}
+    </div>
   );
 }

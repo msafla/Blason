@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { buildApp } from './app';
 import { recoverOnStartup } from './backups/recovery';
-import { ManualClock, systemClock } from './clock';
+import { startingClock, systemClock } from './clock';
 import { loadConfig } from './config';
 import { type DatabaseHandle, openDatabase } from './db/database';
 import { runDiagnostics } from './diagnostics/diagnostics';
@@ -21,7 +21,7 @@ import { writeRuntimeFiles } from './storage/runtime-files';
 const DEMO_NOW = '2026-12-22T09:30:00.000Z';
 
 const config = loadConfig(process.env);
-const clock = config.mode === 'demo' ? new ManualClock(DEMO_NOW) : systemClock();
+const clock = config.mode === 'demo' ? startingClock(DEMO_NOW) : systemClock();
 
 const dataDir = canonicalDataDir(config.dataDir);
 ensurePrivateDir(dataDir);

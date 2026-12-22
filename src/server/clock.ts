@@ -47,7 +47,16 @@ export function systemClock(): Clock {
   };
 }
 
-/** Clock moved by hand: demo mode and tests, where nothing ever waits. */
+/** Clock that starts at a chosen moment, then runs: demo mode. */
+export function startingClock(from: string): Clock {
+  const offset = Date.parse(from) - Date.now();
+  return {
+    nowUtc: () => new Date(Date.now() + offset).toISOString(),
+    monotonicMs: () => performance.now(),
+  };
+}
+
+/** Clock moved by hand: tests and demo data, where nothing ever waits. */
 export class ManualClock implements Clock {
   private ms: number;
   constructor(nowUtc: string) {

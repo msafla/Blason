@@ -1,16 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="BLASON">
   <style>
-    .bar { fill: #451DC7; }
-    .base { fill: #451DC7; }
-    @media (prefers-color-scheme: dark) {
-      .bar { fill: #FFFFFF; }
-      .base { fill: #04F06A; }
-    }
+    path { fill: none; stroke: #451DC7; stroke-width: 1.75; stroke-linejoin: round; }
+    .full { fill: #451DC7; }
+    @media (prefers-color-scheme: dark) { path { stroke: #FFFFFF; } .full { fill: #FFFFFF; } }
   </style>
-  <rect class="base" x="0" y="14" width="16" height="2"/>
-  <rect class="bar" x="1" y="9" width="2" height="5"/>
-  <rect class="bar" x="4" y="5" width="2" height="9"/>
-  <rect class="bar" x="7" y="3" width="2" height="11"/>
-  <rect class="bar" x="10" y="5" width="2" height="9"/>
-  <rect class="bar" x="13" y="9" width="2" height="5"/>
+  <path d="M8 1.5h5.5V8c0 3-2.2 5.2-5.5 6.5"/>
+  <path class="full" d="M8 1.5H2.5V8c0 3 2.2 5.2 5.5 6.5z"/>
 </svg>

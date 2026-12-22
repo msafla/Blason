@@ -1,0 +1,40 @@
+/*
+ * The only file that contains colour values. Changing the brand means changing
+ * this file: tests/static refuses a colour written anywhere else in src/web and
+ * checks the contrast of each pair listed below.
+ */
+:root {
+  --brand-primary: #451dc7;
+  --brand-deep: #360058;
+  /* On dark surfaces only: 1.5 of contrast on white. */
+  --brand-accent: #04f06a;
+  --on-brand: #ffffff;
+  --ink: #111111;
+  --text-secondary: #625b70;
+  --surface: #ffffff;
+  --surface-soft: #f7f5fc;
+  --border-brand: #e5e0f0;
+  --border-field: #8a8199;
+  --status-danger-fg: #991b1b;
+  --status-danger-bg: #fef2f2;
+  --status-warning-fg: #78350f;
+  --status-warning-bg: #fffbeb;
+  --status-valid-fg: #065f46;
+  --status-valid-bg: #ecfdf5;
+  --status-neutral-fg: #334155;
+  --status-neutral-bg: #f1f5f9;
+
+  /* Layers. */
+  --glass: rgb(255 255 255 / 0.78);
+  --glass-on-brand: rgb(255 255 255 / 0.1);
+  --line-on-brand: rgb(255 255 255 / 0.28);
+  --overlay: rgb(22 19 42 / 0.45);
+  --overlay-solid: rgb(22 19 42 / 0.7);
+  --hover: rgb(69 29 199 / 0.08);
+  --selection: rgb(69 29 199 / 0.18);
+  --shadow-panel: 0 24px 80px -52px rgb(22 19 42 / 0.32);
+  --page-glow:
+    radial-gradient(60rem 28rem at 0% -10%, rgb(69 29 199 / 0.09), transparent 70%),
+    radial-gradient(48rem 24rem at 100% 0%, rgb(54 0 88 / 0.07), transparent 70%);
+  --band: linear-gradient(120deg, var(--brand-deep) 0%, var(--brand-primary) 100%);
+}

@@ -1,8 +1,8 @@
 @import "tailwindcss";
+@import "./theme.css";
 
 @font-face {
   font-family: "Poppins";
-  font-style: normal;
   font-weight: 300;
   font-display: swap;
   src: url("/fonts/Poppins-Light.ttf") format("truetype");
@@ -10,7 +10,6 @@
 
 @font-face {
   font-family: "Poppins";
-  font-style: normal;
   font-weight: 400;
   font-display: swap;
   src: url("/fonts/Poppins-Regular.ttf") format("truetype");
@@ -18,240 +17,245 @@
 
 @font-face {
   font-family: "Poppins";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("/fonts/Poppins-Medium.ttf") format("truetype");
-}
-
-@font-face {
-  font-family: "Poppins";
-  font-style: normal;
   font-weight: 600;
   font-display: swap;
   src: url("/fonts/Poppins-SemiBold.ttf") format("truetype");
 }
 
-@theme {
-  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
-
-  --color-background: #ffffff;
-  --color-foreground: #111111;
-  --color-brand-primary: #451dc7;
-  --color-brand-deep: #360058;
-  --color-brand-accent: #04f06a;
-  --color-ink: #111111;
-  --color-surface: #ffffff;
-  --color-surface-soft: #f7f5fc;
-  --color-border-brand: #e5e0f0;
-  --color-text-secondary: #625b70;
-}
-
-/* shadcn/ui semantic variables mapped to the BLASON palette. */
-:root {
-  --background: #ffffff;
-  --foreground: #111111;
-  --card: #ffffff;
-  --card-foreground: #111111;
-  --popover: #ffffff;
-  --popover-foreground: #111111;
-  --primary: #451dc7;
-  --primary-foreground: #ffffff;
-  --secondary: #f7f5fc;
-  --secondary-foreground: #111111;
-  --muted: #f7f5fc;
-  --muted-foreground: #625b70;
-  --accent: #f7f5fc;
-  --accent-foreground: #111111;
-  --destructive: #b91c1c;
-  --destructive-foreground: #ffffff;
-  --border: #e5e0f0;
-  --input: #e5e0f0;
-  --ring: #451dc7;
-  --radius: 0.5rem;
-}
-
+/* The default palette is removed: only the tokens of theme.css exist. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-*: initial;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --color-brand: var(--brand-primary);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-accent: var(--brand-accent);
+  --color-on-brand: var(--on-brand);
+  --color-ink: var(--ink);
+  --color-quiet: var(--text-secondary);
+  --color-surface: var(--surface);
+  --color-soft: var(--surface-soft);
+  --color-line: var(--border-brand);
+  --color-hover: var(--hover);
+  --color-danger: var(--status-danger-fg);
+  --color-danger-bg: var(--status-danger-bg);
+  --color-warning: var(--status-warning-fg);
+  --color-warning-bg: var(--status-warning-bg);
+  --color-valid: var(--status-valid-fg);
+  --color-valid-bg: var(--status-valid-bg);
+  --color-neutral: var(--status-neutral-fg);
+  --color-neutral-bg: var(--status-neutral-bg);
+
+  /* Names expected by the shadcn components. */
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-primary: var(--brand-primary);
+  --color-primary-foreground: var(--on-brand);
+  --color-secondary: var(--surface-soft);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--surface-soft);
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--brand-primary);
+  --color-destructive: var(--status-danger-fg);
+  --color-border: var(--border-brand);
+  --color-input: var(--border-field);
+  --color-ring: var(--brand-primary);
 }
 
-html,
-body,
-#root {
-  height: 100%;
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border-brand);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--surface-soft) var(--page-glow) fixed;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 300;
+    text-wrap: balance;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--selection);
+  }
+
+  /* Dates and counts line up in columns. */
+  td,
+  time,
+  output {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
-html {
-  scroll-behavior: smooth;
+@layer components {
+  .panel {
+    border: 1px solid var(--border-brand);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .panel > [data-slot="table-container"] :is(th, td):first-child {
+    padding-left: 1rem;
+  }
+
+  .link {
+    color: var(--brand-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .select {
+    height: 2.25rem;
+    border: 1px solid var(--border-field);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: 0 0.625rem;
+    font-size: 0.875rem;
+  }
+
+  /* Frosted glass: header, band and dialog backdrop only. Data stays opaque. */
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+  }
+
+  .band {
+    border-radius: 8px;
+    color: var(--on-brand);
+    background: var(--band);
+  }
+
+  .band a:focus-visible,
+  .band button:focus-visible {
+    outline-color: var(--brand-accent);
+  }
+
+  .band-card {
+    border: 1px solid var(--line-on-brand);
+    border-radius: 8px;
+    background: var(--glass-on-brand);
+  }
+
+  [data-slot="dialog-overlay"] {
+    background: var(--overlay);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 60;
+    border-radius: 9999px;
+    padding: 0.5rem 1rem;
+    color: var(--on-brand);
+    background: var(--brand-primary);
+  }
+
+  .skip-link:focus {
+    top: 0.75rem;
+  }
+
+  /* Ruler of the next 90 days: one mark per key, close dates on the left. */
+  .ruler {
+    position: relative;
+    height: 3.5rem;
+    margin: 0 0.5rem;
+  }
+
+  .ruler::before {
+    content: "";
+    position: absolute;
+    inset: 1.5rem 0 auto;
+    border-top: 1px solid var(--line-on-brand);
+  }
+
+  .ruler-tick {
+    position: absolute;
+    top: 1.25rem;
+    height: 0.5rem;
+    border-left: 1px solid var(--line-on-brand);
+  }
+
+  .ruler-tick span {
+    position: absolute;
+    top: 0.75rem;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.75rem;
+  }
+
+  .ruler-mark {
+    position: absolute;
+    top: 0.75rem;
+    width: 0.5rem;
+    height: 1.5rem;
+    margin-left: -0.25rem;
+    border-radius: 2px;
+    background: var(--on-brand);
+    outline: 2px solid transparent;
+  }
+
+  .ruler-mark[data-close="true"] {
+    background: var(--brand-accent);
+  }
+
+  .ruler-mark:hover,
+  .ruler-mark:focus-visible {
+    outline: 2px solid var(--brand-accent);
+    outline-offset: 2px;
+  }
 }
 
-body {
-  margin: 0;
-  font-family: var(--font-sans);
-  color: var(--color-ink);
-  background: var(--color-surface);
-  min-height: 100vh;
-}
-
-::selection {
-  background: rgba(69, 29, 199, 0.18);
-}
-
-button,
-a {
-  transition:
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 180ms ease,
-    background-color 180ms ease,
-    box-shadow 180ms ease;
-}
-
-button:active {
-  transform: translateY(1px) scale(0.99);
-}
-
-/* Panneau standard BLASON (rayon 8 px, filet, ombre neutre discrète). */
-.panel {
-  border-radius: var(--radius);
-  border: 1px solid var(--color-border-brand);
-  background: rgb(255 255 255 / 0.88);
-  box-shadow: 0 24px 80px -52px rgba(22, 19, 42, 0.32);
-}
-
-/*
- * Verre dépoli (glassmorphism), réservé aux couches qui flottent au-dessus du
- * contenu : en-tête collant, bandeau de synthèse, fonds de dialogue. Les
- * surfaces de données restent pleines pour garder le contraste du texte.
- * Opacité élevée et flou fort : le texte reste lisible quel que soit le fond.
- */
-.app-backdrop {
-  background-color: var(--color-surface-soft);
-  background-image:
-    radial-gradient(60rem 28rem at 0% -10%, rgb(69 29 199 / 0.09), transparent 70%),
-    radial-gradient(48rem 24rem at 100% 0%, rgb(54 0 88 / 0.07), transparent 70%);
-  background-attachment: fixed;
-}
-
-.glass {
-  background: rgb(255 255 255 / 0.72);
-  border-color: rgb(229 224 240 / 0.9);
-  -webkit-backdrop-filter: blur(18px) saturate(1.6);
-  backdrop-filter: blur(18px) saturate(1.6);
-}
-
-/* Bandeau violet de la synthèse (DESIGN.md : « synthèse violette compacte »). */
-.hero-band {
-  color: #ffffff;
-  background:
-    radial-gradient(40rem 18rem at 85% -20%, rgb(4 240 106 / 0.16), transparent 70%),
-    linear-gradient(135deg, var(--color-brand-deep) 0%, var(--color-brand-primary) 100%);
-}
-
-/* Carte en verre posée sur le bandeau violet ; texte blanc, contraste ≥ 7:1. */
-.glass-dark {
-  background: rgb(255 255 255 / 0.1);
-  border: 1px solid rgb(255 255 255 / 0.22);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
-  backdrop-filter: blur(12px) saturate(1.4);
-}
-
-[data-slot="dialog-overlay"],
-[data-slot="alert-dialog-overlay"] {
-  background: rgb(22 19 42 / 0.42);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-
-/* Lien d'évitement : invisible tant qu'il n'a pas le focus clavier. */
-.skip-link {
-  position: absolute;
-  left: 1rem;
-  top: -4rem;
-  z-index: 60;
-  border-radius: 9999px;
-  background: var(--color-brand-primary);
-  color: #ffffff;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-}
-
-.skip-link:focus {
-  top: 0.75rem;
-}
-
-/* Replis : navigateur sans flou, transparence réduite ou contraste renforcé. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass {
-    background: #ffffff;
-  }
-
-  .glass-dark {
-    background: rgb(54 0 88 / 0.55);
+    background: var(--surface);
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .glass,
-  .panel {
-    background: #ffffff;
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
-  .glass-dark {
-    background: var(--color-brand-deep);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  .band {
+    background: var(--brand-deep);
   }
 
-  [data-slot="dialog-overlay"],
-  [data-slot="alert-dialog-overlay"] {
-    background: rgb(22 19 42 / 0.7);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .app-backdrop {
-    background-image: none;
-  }
-
-  .glass,
-  .panel {
-    background: #ffffff;
-    border-color: #111111;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .hero-band,
-  .glass-dark {
-    background: var(--color-brand-deep);
-    border-color: #ffffff;
+  [data-slot="dialog-overlay"] {
+    background: var(--overlay-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -259,27 +263,25 @@ button:active {
 
 @media (forced-colors: active) {
   .glass,
-  .glass-dark,
-  .hero-band {
+  .band,
+  .band-card {
     background: Canvas;
     color: CanvasText;
     border: 1px solid CanvasText;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  }
+
+  .ruler-mark {
+    background: CanvasText;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  button,
-  a {
-    transition: none;
-  }
-
-  button:active {
-    transform: none;
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: the person's setting wins over every rule */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the person's setting wins over every rule */
+    transition: none !important;
   }
 }
