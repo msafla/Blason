@@ -51,3 +51,6 @@ npm-debug.log*
 
 # Local tooling
 .cache/
+
+# Connector tokens (compose.yaml)
+secrets/

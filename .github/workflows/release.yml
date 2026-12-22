@@ -1,7 +1,7 @@
 name: release
 
 # A `vX.Y.Z` tag publishes, in order:
-#   1. verify  — tests, build, dependency audit, tag == package.json version
+#   1. verify  — `npm run verify`, dependency audit, tag == package.json version
 #   2. image   — amd64 image scanned by Trivy (blocking), then a multi-arch
 #                (amd64, arm64) image pushed to GHCR with SBOM and SLSA
 #                provenance, signed with cosign (keyless) and attested
@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # gitleaks reads the history
 
       - name: Tag matches package.json version
         run: |
@@ -42,8 +43,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run check
-      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
       - run: npm run audit:deps
 
   image:
@@ -192,4 +193,5 @@ jobs:
             dist-release/compose.yaml \
             dist-release/compose.public.yaml \
             dist-release/blason.env.example \
+            dist-release/slack-manifest.yaml \
             blason-sbom.cdx.json

@@ -1,7 +1,12 @@
 # BLASON — installation from the signed image published on GHCR.
 #
 #   curl -fsSLO https://github.com/msafla/blason/releases/latest/download/compose.yaml
+#   mkdir -p secrets && touch secrets/slack.txt   # bot token, see docs/SLACK.md
 #   docker compose up -d        # then open http://127.0.0.1:4327
+#
+# The container runs as UID 65532: it must be able to read secrets/slack.txt
+# (sudo chown 65532 secrets/slack.txt && sudo chmod 400 secrets/slack.txt).
+# An empty file is accepted: alerts then stay inside BLASON.
 #
 # The release asset pins the exact version and digest. This copy follows
 # BLASON_VERSION (default: latest). To build from source instead:
@@ -14,6 +19,9 @@ services:
       # Loopback only. To serve other machines, enable authentication and put
       # an HTTPS reverse proxy in front: see deploy/compose.public.yaml.
       - "127.0.0.1:4327:4327"
+    environment:
+      BLASON_SECRET_SLACK_FILE: /run/secrets/slack
+    secrets: [slack]
     volumes:
       - blason-data:/data
     read_only: true
@@ -25,5 +33,8 @@ services:
     pids_limit: 128
     mem_limit: 512m
     restart: unless-stopped
+secrets:
+  slack:
+    file: ./secrets/slack.txt
 volumes:
   blason-data:

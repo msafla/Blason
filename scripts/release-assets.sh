@@ -21,7 +21,7 @@ for source in compose.yaml deploy/compose.public.yaml; do
   sed "s|image: ghcr.io/msafla/blason:\${BLASON_VERSION:-latest}|${pinned}|" "$source" > "$target"
   grep -qF "$pinned" "$target" || { echo "no image line replaced in $source" >&2; exit 1; }
 done
-cp deploy/blason.env.example "$out/blason.env.example"
+cp deploy/blason.env.example deploy/slack-manifest.yaml "$out/"
 
 identity="https://github.com/${repo}/.github/workflows/release.yml@refs/tags/${tag}"
 cat >> "$notes" <<NOTES
@@ -30,6 +30,7 @@ cat >> "$notes" <<NOTES
 
 \`\`\`sh
 curl -fsSLO https://github.com/${repo}/releases/download/${tag}/compose.yaml
+mkdir -p secrets && touch secrets/slack.txt   # jeton du bot Slack, facultatif
 docker compose up -d   # http://127.0.0.1:4327
 \`\`\`
 

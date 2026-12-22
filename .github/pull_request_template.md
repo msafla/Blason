@@ -4,8 +4,6 @@
 
 ## Vérifications
 
-- [ ] `npm run check`
-- [ ] `npm run build`
-- [ ] `npm run test:e2e` (si l'UI change / if the UI changes)
+- [ ] `npm run verify`
 - [ ] Test ajouté ou adapté / Test added or updated
 - [ ] `CHANGELOG.md` (section `[Non publié]`) si le changement concerne les utilisateurs

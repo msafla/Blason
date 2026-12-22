@@ -1,5 +1,7 @@
 // Docker HEALTHCHECK (exec form, no shell): GET /health on loopback with the
-// canonical Host header, exit 0 only when the JSON body reports status "ok".
+// canonical Host header, exit 0 when the server
+// answers "ok" or "degraded": restarting the container would not fix a refused
+// Slack token, and would hide the banner that explains it.
 import { get } from 'node:http';
 
 const TIMEOUT_MS = 3000;
@@ -20,7 +22,7 @@ const req = get(
     });
     res.on('end', () => {
       try {
-        process.exit(JSON.parse(body).status === 'ok' ? 0 : 1);
+        process.exit(['ok', 'degraded'].includes(JSON.parse(body).status) ? 0 : 1);
       } catch {
         process.exit(1);
       }

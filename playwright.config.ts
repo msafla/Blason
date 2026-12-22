@@ -1,25 +1,24 @@
 import { defineConfig } from '@playwright/test';
 
-const e2eDataDir = `./data/e2e-${Date.now()}`;
-process.env.BLASON_E2E_DIR = e2eDataDir;
-
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 30_000,
+  timeout: 60_000,
+  expect: { timeout: 7_000 },
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
   use: {
+    actionTimeout: 7_000,
     baseURL: 'http://127.0.0.1:4327',
     headless: true,
+    locale: 'fr-FR',
+    timezoneId: 'Europe/Paris',
   },
   webServer: {
-    command: 'node dist/server/index.js',
+    command: 'tsx tests/e2e/server.ts',
     url: 'http://127.0.0.1:4327/health',
     reuseExistingServer: false,
-    timeout: 30_000,
-    env: {
-      BLASON_DATA_DIR: e2eDataDir,
-    },
+    timeout: 60_000,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 3_000 },
   },
 });

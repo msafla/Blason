@@ -1,7 +1,8 @@
 # BLASON served to a team over HTTPS, with sign-in (LDAP and/or Google).
 #
 #   cp deploy/blason.env.example deploy/blason.env   # fill it in
-#   export BLASON_DOMAIN=grc.example.com                 # DNS points here
+#   mkdir -p deploy/secrets && touch deploy/secrets/slack.txt   # see docs/SLACK.md
+#   export BLASON_DOMAIN=blason.example.com                 # DNS points here
 #   docker compose -f deploy/compose.public.yaml up -d
 #
 # Caddy obtains and renews the TLS certificate automatically (ports 80/443).
@@ -11,6 +12,9 @@ services:
   blason:
     image: ghcr.io/msafla/blason:${BLASON_VERSION:-latest}
     env_file: blason.env
+    environment:
+      BLASON_SECRET_SLACK_FILE: /run/secrets/slack
+    secrets: [slack]
     expose: ["4327"]
     volumes:
       - blason-data:/data
@@ -40,6 +44,10 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+secrets:
+  slack:
+    file: ./secrets/slack.txt
 
 volumes:
   blason-data:

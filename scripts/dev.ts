@@ -3,38 +3,36 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const demo = process.argv.includes('--demo');
-const env: NodeJS.ProcessEnv = { ...process.env };
+const env: NodeJS.ProcessEnv = { BLASON_DEV: '1', ...process.env };
 
 if (demo) {
   env.BLASON_DEMO = '1';
   env.BLASON_DATA_DIR = env.BLASON_DATA_DIR ?? resolve('data', 'demo');
-  const dbPath = resolve(env.BLASON_DATA_DIR, 'blason.sqlite');
   // Seed only when empty; never reset implicitly.
-  if (!existsSync(dbPath)) {
+  if (!existsSync(resolve(env.BLASON_DATA_DIR, 'blason.sqlite'))) {
     execFileSync('tsx', ['scripts/seed-demo.ts'], { stdio: 'inherit', env });
   }
 }
 
-const esbuildBin = resolve('node_modules', '.bin', 'esbuild');
-const buildArgs = [
+const esbuild = resolve('node_modules', '.bin', 'esbuild');
+const bundle = [
   'src/server/index.ts',
+  'src/mcp/server.ts',
+  'src/mcp/code-mode/sandbox-worker.ts',
+  '--outbase=src',
   '--bundle',
   '--platform=node',
   '--format=esm',
   '--packages=external',
-  '--jsx=automatic',
   '--target=node24',
   '--sourcemap',
-  '--outfile=dist/server/index.js',
+  '--outdir=dist',
 ];
-
-// The server uses JSX (pdfcn report components). esbuild's automatic runtime is
-// required; tsx would compile JSX to the classic runtime and break rendering.
 execFileSync('node', ['scripts/copy-assets.mjs'], { stdio: 'inherit', env });
-execFileSync(esbuildBin, buildArgs, { stdio: 'inherit', env });
+execFileSync(esbuild, bundle, { stdio: 'inherit', env });
 
 const children: ChildProcess[] = [
-  spawn(esbuildBin, [...buildArgs, '--watch'], { stdio: 'inherit', env }),
+  spawn(esbuild, [...bundle, '--watch'], { stdio: 'inherit', env }),
   spawn('node', ['--watch', 'dist/server/index.js'], { stdio: 'inherit', env }),
   spawn('vite', [], { stdio: 'inherit', env }),
 ];

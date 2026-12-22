@@ -1,0 +1,16 @@
+# https://api.slack.com/apps : Create New App, From a manifest. See docs/SLACK.md.
+display_information:
+  name: BLASON
+  description: Prévient avant la péremption des clés API
+  background_color: "#360058"
+features:
+  bot_user:
+    display_name: BLASON
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false

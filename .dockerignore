@@ -11,3 +11,5 @@ post
 CLAUDE-SECURITY-*
 *.log
 .env*
+secrets
+BLASON.md
