@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import type BetterSqlite3 from 'better-sqlite3';
 
-const MIGRATIONS: { version: number; file: string }[] = [{ version: 1, file: '001_initial.sql' }];
+const MIGRATIONS: { version: number; file: string }[] = [
+  { version: 1, file: '001_initial.sql' },
+  { version: 2, file: '002_assistant_approval.sql' },
+];
 
 /** The only place that knows the schema version; /health reads it from here. */
 export const CURRENT_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0;

@@ -55,7 +55,8 @@ function define(
   };
 }
 
-const APPROVAL = 'Nothing changes until a person approves the proposal in BLASON.';
+const APPROVAL =
+  'Nothing changes until a person approves the proposal: this client asks them when the script ends.';
 
 const CATALOG: ToolDef[] = [
   ...(Object.entries(READ_OPERATIONS) as [string, ReadOperation][]).map(([name, operation]) =>
@@ -78,7 +79,7 @@ const CATALOG: ToolDef[] = [
   ),
   define(
     BATCH,
-    `Propose 1 to ${MAX_BATCH_ITEMS} writes on one approval screen. Prefer it for several changes. A line may use a short name created by an earlier line. The kept lines are applied together or not at all. ${APPROVAL}`,
+    `Propose 1 to ${MAX_BATCH_ITEMS} writes in one approval. Prefer it for several changes. A line may use a short name created by an earlier line. The kept lines are applied together or not at all. ${APPROVAL}`,
     z
       .object({
         summary: requiredText(300).describe('One sentence for the person who approves'),

@@ -891,6 +891,7 @@ export const MCP_PERMISSIONS = [
   'credentials_enabled',
   'rotation_enabled',
   'alerts_enabled',
+  'assistant_approval',
 ] as const;
 export type McpPermission = (typeof MCP_PERMISSIONS)[number];
 const Switches = Object.fromEntries(MCP_PERMISSIONS.map((key) => [key, z.boolean()])) as Record<
@@ -925,6 +926,16 @@ export const ProposalDtoSchema = z.object({
   items: z.array(ProposalItemDtoSchema),
 });
 export type ProposalDto = z.infer<typeof ProposalDtoSchema>;
+/** Answer that a person gave in the client that runs the AI. */
+export const AssistantDecisionSchema = z
+  .object({
+    proposal_id: Uuid,
+    decision: z.enum(['approve', 'reject']),
+    items: z.array(z.number().int().min(1).max(50)).min(1).max(50).optional(),
+    client: z.string().trim().min(1).max(80),
+  })
+  .strict();
+export type AssistantDecision = z.infer<typeof AssistantDecisionSchema>;
 export const ApproveSchema = z
   .object({
     items: z

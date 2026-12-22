@@ -28,6 +28,11 @@ const PERMISSIONS: [McpPermission, string, string][] = [
     'Proposer des changements d’alertes',
     'Prise en charge, seuils, heure d’envoi.',
   ],
+  [
+    'assistant_approval',
+    'Approuver là où l’IA est lancée',
+    'La demande s’affiche dans le terminal de l’assistant. Désactivé, ou en mode équipe : la commande approve redemande le code ou le compte.',
+  ],
 ];
 
 export function Assistant() {

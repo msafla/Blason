@@ -2,7 +2,7 @@
 
 Une IA fait tout ce que fait l'interface, sauf approuver ses propres écritures
 et administrer l'instance. Chaque écriture est une **proposition** : rien ne
-change avant votre approbation dans **Paramètres → Approbations IA**.
+change avant votre réponse, demandée **là où l'IA est lancée**.
 
 > Ce que lit l'assistant peut partir chez le fournisseur de son modèle. Ne
 > collez jamais une clé dans une conversation : elle serait déjà transmise,
@@ -34,6 +34,31 @@ args = ["exec", "-i", "blason", "/nodejs/bin/node", "dist/mcp/server.js"]
 
 Depuis les sources, remplacez la commande par `sh scripts/mcp-stdio.sh`, avec
 `BLASON_DATA_DIR` si ce n'est pas la démo.
+
+## Approuver
+
+Quand le script de l'IA se termine, son client affiche un formulaire : une
+rangée par valeur, avant et après, une case par changement, puis « Approuver » ou « Refuser ». Fermer
+le formulaire n'approuve rien : la proposition reste en attente 24 heures.
+
+| Client | Où répondre |
+| --- | --- |
+| Claude Code | formulaire dans le terminal (essayé avec la version 2.1.355) |
+| Autre client MCP avec formulaires (`elicitation`) | formulaire du client (non essayé, Codex compris) |
+| Client sans formulaire, dont Mistral Vibe 3.2.7 ; plus de 10 changements ou 80 valeurs ; mode équipe | commande `approve` |
+
+```bash
+docker exec -it blason /nodejs/bin/node dist/mcp/approve.js   # Docker
+npm run approve                                               # depuis les sources
+```
+
+La commande exige un vrai terminal. Elle demande votre code, ou votre compte
+LDAP en mode équipe, puis chaque proposition. Avec OpenID Connect seul,
+répondez dans **Paramètres → Approbations IA**, qui garde toute la liste.
+
+Le formulaire ne redemande pas le code : une IA ne doit jamais le voir passer.
+Pour l'exiger à chaque fois, désactivez **Paramètres → Permissions de l'IA →
+Approuver là où l'IA est lancée** ; la commande et l'écran restent.
 
 ## Deux outils
 
@@ -79,7 +104,7 @@ return await blason.propose_batch({
 });
 ```
 
-- 50 lignes au plus ; une ligne peut utiliser un nom court créé plus haut.
+- 50 lignes au plus, 10 pour tenir dans un formulaire ; une ligne peut utiliser un nom court créé plus haut.
 - Vous cochez les lignes à garder : elles s'appliquent toutes, ou aucune.
 - Une ligne dont la fiche a changé sort du lot, avec celles qui en dépendent.
 - Un lot expire après 24 heures. Restaurer une sauvegarde l'annule.
@@ -94,6 +119,7 @@ return await blason.propose_batch({
 
 Un nom de clé peut contenir une phrase destinée à tromper l'IA : les réponses
 sont marquées `untrusted_data`, et votre relecture reste la vraie barrière. Un
-agent qui a accès à Docker peut lire ou modifier le volume de données, donc
-contourner le code. Pour l'exclure, hébergez BLASON sous un autre compte ou sur
+agent qui a accès à Docker peut lire ou modifier le volume de données, ou
+répondre au formulaire à la place de son client, donc contourner le code. Une
+règle automatique du client (hook) peut aussi accepter seule. Pour l'exclure, hébergez BLASON sous un autre compte ou sur
 une autre machine.

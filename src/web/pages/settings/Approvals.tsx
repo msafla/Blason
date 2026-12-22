@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { operationText, targetOf } from '../../../shared/proposal-text';
 import type { Page, ProposalDto } from '../../../shared/schemas';
 import { Diff } from '../../components/Diff';
 import { Check, Empty, ErrorLine, Field, FormEnd, Modal, Section } from '../../components/kit';
@@ -8,29 +9,6 @@ import { formatMoment, plural } from '../../lib/format';
 import { useAction, useForm, useResource } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
 
-const OPERATIONS: Record<string, string> = {
-  create_team: 'Créer une équipe',
-  update_team: 'Modifier une équipe',
-  create_person: 'Ajouter une personne',
-  update_person: 'Modifier une personne',
-  create_project: 'Créer un projet',
-  update_project: 'Modifier un projet',
-  create_app: 'Ajouter une application',
-  update_app: 'Modifier une application',
-  create_credential: 'Enregistrer une clé',
-  update_credential: 'Modifier une fiche',
-  set_permissions: 'Remplacer les permissions',
-  update_version: 'Corriger une version',
-  close_credential: 'Clore une fiche',
-  delete_credential: 'Supprimer une fiche',
-  restore_credential: 'Restaurer une fiche',
-  rotate_credential: 'Renouveler une clé',
-  revoke_version: 'Confirmer une révocation',
-  acknowledge_alert: 'Prendre une alerte en charge',
-  create_alert_policy: 'Créer une politique d’alerte',
-  update_alert_policy: 'Modifier des seuils',
-  update_alert_settings: 'Modifier l’heure des alertes',
-};
 const LINE_STATES: Record<string, string> = {
   applied: 'Appliquée',
   rejected: 'Écartée',
@@ -59,7 +37,7 @@ export function Approvals() {
     <>
       <Section
         title="À approuver"
-        lead="L’IA propose, une personne décide. Lisez chaque ligne : son texte vient peut-être d’un document trompeur."
+        lead="L’IA vous demande votre accord là où vous l’avez lancée. Cette liste garde ce qui attend encore. Lisez chaque ligne : son texte vient peut-être d’un document trompeur."
       >
         <ErrorLine>{pending.error}</ErrorLine>
         {pending.data?.items.length === 0 ? <Empty title="Aucune proposition en attente" /> : null}
@@ -81,7 +59,7 @@ export function Approvals() {
                   <ul className="mt-2 space-y-1 pl-4 text-sm">
                     {proposal.items.map((item) => (
                       <li key={item.item_no}>
-                        {item.item_no}. {OPERATIONS[item.operation] ?? item.operation} :{' '}
+                        {item.item_no}. {operationText(item.operation)} :{' '}
                         {LINE_STATES[item.state] ?? 'Sans suite'}
                       </li>
                     ))}
@@ -96,16 +74,9 @@ export function Approvals() {
   );
 }
 
-/** The existing entry that a line changes. */
-const target = (before: unknown): string | null => {
-  const entry = (before ?? {}) as Record<string, unknown>;
-  const name = entry.name ?? entry.display_name ?? entry.label;
-  return typeof name === 'string' ? name : null;
-};
-
 const title = (proposal: ProposalDto): string =>
   proposal.items.length === 1
-    ? (OPERATIONS[proposal.items[0]?.operation ?? ''] ?? proposal.summary)
+    ? operationText(proposal.items[0]?.operation ?? '')
     : proposal.summary;
 
 function Proposal({ proposal, onDone }: { proposal: ProposalDto; onDone: () => void }) {
@@ -165,8 +136,8 @@ function Proposal({ proposal, onDone }: { proposal: ProposalDto; onDone: () => v
                 onChange={(on) => toggle(item.item_no, on)}
               >
                 <span className="font-semibold">
-                  {item.item_no}. {OPERATIONS[item.operation] ?? item.operation}
-                  {target(item.before) ? ` : ${target(item.before)}` : null}
+                  {item.item_no}. {operationText(item.operation)}
+                  {targetOf(item.before) ? ` : ${targetOf(item.before)}` : null}
                 </span>
                 {item.depends_on.length > 0 ? (
                   <span className="text-sm text-quiet">
@@ -175,8 +146,8 @@ function Proposal({ proposal, onDone }: { proposal: ProposalDto; onDone: () => v
                   </span>
                 ) : null}
               </Check>
-            ) : target(item.before) ? (
-              <p className="font-semibold">{target(item.before)}</p>
+            ) : targetOf(item.before) ? (
+              <p className="font-semibold">{targetOf(item.before)}</p>
             ) : null}
             <Diff before={item.before} after={item.after} />
           </li>

@@ -38,7 +38,10 @@ n'est pas une preuve. Il faut Node 24, Docker, gitleaks et Chromium
 1. **Aucune clé n'entre.** Tout champ texte passe par le détecteur. La valeur
    refusée n'apparaît ni dans la réponse, ni dans l'audit, ni dans un journal.
 2. **Pas de réseau**, sauf `slack.com` par `egress.ts`, et LDAP ou OIDC configurés.
-3. **Une IA n'approuve rien.** Approbations, permissions MCP, connecteurs,
+3. **Une IA n'approuve rien.** La personne répond dans le client de l'IA
+   (`src/mcp/code-mode/approval.ts`), par la commande `approve` ou à l'écran ;
+   aucune opération ne le permet, et le code n'est jamais demandé dans un
+   formulaire MCP. Approbations, permissions MCP, connecteurs,
    comptes, jetons, sauvegardes et imports restent hors MCP, avec un motif dans
    le tableau des routes.
 4. **Toute écriture passe par `withRegistryMutation`** : transaction, révision,
@@ -60,7 +63,7 @@ n'est pas une preuve. Il faut Node 24, Docker, gitleaks et Chromium
 5. Opération MCP dans `src/server/mcp/operations.ts`, avec sa permission et sa
    description.
 6. Écran dans `src/web/pages/`, par `src/web/lib/api.ts`, avec son libellé dans
-   `OPERATIONS` (`src/web/pages/settings/Approvals.tsx`).
+   `OPERATION_LABELS` (`src/shared/labels.ts`).
 7. Tests : un cas de réussite et un cas refusé dans `tests/api/routes.test.ts` et
    `tests/mcp/operations.test.ts` (ils échouent tant que la route ou l'opération
    n'a pas son cas) ; un pas dans `tests/e2e/full-tour.spec.ts`, qui échoue si un

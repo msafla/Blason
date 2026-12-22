@@ -403,7 +403,8 @@ Clés	Désactivée	create_credential, update_credential, set_permissions, update
 Rotation	Désactivée	rotate_credential, revoke_version
 Alertes	Désactivée	acknowledge_alert, create_alert_policy, update_alert_policy, update_alert_settings
 Lot	Suit les permissions de chaque ligne	propose_batch
-Restent réservés à l’interface : approbations, permissions MCP, connecteurs, comptes, jetons, sauvegardes et import de fichier.
+Une personne approuve là où l’IA est lancée : formulaire MCP du client, sinon commande approve au terminal (décision du 22 décembre 2026, qui remplace l’approbation par session seulement ; un réglage et le mode équipe la conservent).
+Restent réservés à l’interface : permissions MCP, connecteurs, comptes, jetons, sauvegardes et import de fichier.
 Propositions par lot
 Centurion limite les propositions en attente à 20, une par écriture. C’est trop peu pour inventorier un parc de clés. propose_batch regroupe jusqu’à 50 lignes dans une proposition :
 // "Voici l'inventaire de l'équipe Plateforme, enregistre-le."
@@ -476,7 +477,7 @@ Dans Centurion, le mode local n’a aucune connexion. Un agent IA qui dispose d�
 Action	Session ouverte avec le code	Jeton d’API	Serveur MCP
 Lire	Oui	Selon la portée	Oui
 Écrire	Oui	Selon la portée	Proposition seulement
-Approuver une proposition IA	Oui	Non	Non
+Approuver une proposition IA	Oui	Non	Seulement la réponse d’une personne dans le client, en mode code
 Changer les permissions MCP, créer un jeton	Oui	Non	Non
 • La personne choisit le code au premier lancement : 10 caractères au moins, stocké haché avec scrypt dans auth.sqlite.
 • Cinq échecs bloquent la connexion pendant 15 minutes.

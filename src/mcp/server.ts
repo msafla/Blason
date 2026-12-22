@@ -3,6 +3,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { defaultDataDir } from '../server/config';
 import { APP_VERSION } from '../shared/version';
 import { BackendClient } from './backend-client';
+import { ApprovalDesk, FORM_TIMEOUT_MS } from './code-mode/approval';
 import { registerCodeMode } from './code-mode/register';
 import { AdapterLimiter } from './rate-limit';
 
@@ -21,9 +22,13 @@ if (mode !== 'code') {
 
 const client = new BackendClient(dataDir);
 const limiter = new AdapterLimiter();
+const desk = new ApprovalDesk(client);
 
 serveStdio(() => {
-  const server = new McpServer({ name: 'blason', version: APP_VERSION });
-  registerCodeMode(server, client, limiter, client.policy());
+  const server = new McpServer(
+    { name: 'blason', version: APP_VERSION },
+    { inputRequired: { roundTimeoutMs: FORM_TIMEOUT_MS } },
+  );
+  registerCodeMode(server, client, limiter, client.policy(), desk);
   return server;
 });

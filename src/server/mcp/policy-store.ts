@@ -17,9 +17,12 @@ export function getMcpPolicy(rt: Runtime): McpPolicyDto {
 /** What the AI may really do: without a sign-in nobody can be asked to approve, so no write. */
 export function effectivePolicy(rt: Runtime): McpPolicyDto {
   const policy = getMcpPolicy(rt);
-  if (rt.config.auth.mode !== 'open') return policy;
+  if (rt.config.auth.mode === 'code') return policy;
+  // The client cannot say who answers: a team approves with a named account.
+  if (rt.config.auth.mode === 'team') return { ...policy, assistant_approval: false };
   return {
     ...policy,
+    assistant_approval: false,
     directory_enabled: false,
     credentials_enabled: false,
     rotation_enabled: false,

@@ -1,7 +1,7 @@
 import { request as httpRequest } from 'node:http';
 import { defaultMcpPolicy } from '../server/mcp/operations';
 import { readBackendInfo, readToken } from '../server/storage/runtime-files';
-import type { McpPolicyDto } from '../shared/schemas';
+import type { AssistantDecision, McpPolicyDto } from '../shared/schemas';
 
 export class McpBackendError extends Error {
   readonly code: string;
@@ -34,11 +34,11 @@ function isLoopbackOrigin(origin: string): boolean {
  * browser `Origin` or `Sec-Fetch-*` metadata. It never opens SQLite and never
  * accepts a URL from a tool argument.
  */
-function postJson(origin: string, token: string, body: unknown): Promise<HttpResult> {
+function postJson(origin: string, path: string, token: string, body: unknown): Promise<HttpResult> {
   return new Promise((resolve, reject) => {
     const payload = JSON.stringify(body);
     const request = httpRequest(
-      new URL('/internal/mcp/dispatch', origin),
+      new URL(path, origin),
       {
         method: 'POST',
         headers: {
@@ -76,7 +76,16 @@ function postJson(origin: string, token: string, body: unknown): Promise<HttpRes
 export class BackendClient {
   constructor(private readonly dataDir: string) {}
 
-  async dispatch(operation: string, input: unknown): Promise<unknown> {
+  dispatch(operation: string, input: unknown): Promise<unknown> {
+    return this.send('/internal/mcp/dispatch', { operation, input });
+  }
+
+  /** Passes on what a person answered. Never reachable from the sandbox. */
+  decide(decision: AssistantDecision): Promise<unknown> {
+    return this.send('/internal/mcp/decide', decision);
+  }
+
+  private async send(path: string, body: unknown): Promise<unknown> {
     const info = readBackendInfo(this.dataDir);
     if (!info) throw new McpBackendError('backend_unavailable', 'Backend is not running');
     if (!isLoopbackOrigin(info.origin)) {
@@ -85,7 +94,7 @@ export class BackendClient {
     const token = readToken(this.dataDir);
     if (!token) throw new McpBackendError('backend_unavailable', 'Backend token is missing');
 
-    const response = await postJson(info.origin, token, { operation, input });
+    const response = await postJson(info.origin, path, token, body);
     let data: { error?: { code?: string; message?: string; fields?: Record<string, string[]> } };
     try {
       data = JSON.parse(response.text) as typeof data;

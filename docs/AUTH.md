@@ -12,15 +12,16 @@ Le mode se règle par variable d'environnement, pas par l'API : un jeton volé
 ne peut pas désactiver la protection.
 
 **Pourquoi un code sur sa propre machine ?** Sans lui, un agent IA qui dispose
-d'un terminal pourrait approuver ses propres propositions, ou écrire
-directement par l'API. Ne donnez jamais ce code, ni un jeton `write`, à une IA.
+d'un terminal pourrait écrire directement par l'API. Il peut encore répondre au
+formulaire d'approbation à votre place : voir [MCP.md](MCP.md#approuver) pour
+exiger le code. Ne donnez jamais ce code, ni un jeton `write`, à une IA.
 
 ## Mode `code`
 
 - 10 caractères au moins, stocké haché avec scrypt dans `auth.sqlite`.
 - Cinq échecs bloquent la connexion pendant 15 minutes.
-- La session dure 12 heures. Approuver une proposition de l'IA redemande le
-  code si la dernière saisie date de plus de 15 minutes.
+- La session dure 12 heures. Approuver une proposition de l'IA à
+  l'écran redemande le code si la dernière saisie date de plus de 15 minutes.
 - Le changer (**Paramètres → Accès et jetons**) ferme les autres sessions.
 
 Code oublié : depuis la machine qui héberge BLASON, effacez-le puis choisissez-en

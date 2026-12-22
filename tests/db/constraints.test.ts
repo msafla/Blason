@@ -490,6 +490,17 @@ describe('triggers', () => {
 });
 
 describe('migrations', () => {
+  it('upgrades a database of the first schema without losing the permissions', () => {
+    db.exec('UPDATE mcp_policy SET rotation_enabled = 1');
+    db.exec('ALTER TABLE mcp_policy DROP COLUMN assistant_approval');
+    db.pragma('user_version = 1');
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
+    expect(db.prepare('SELECT * FROM mcp_policy').get()).toMatchObject({
+      rotation_enabled: 1,
+      assistant_approval: 1,
+    });
+  });
+
   it('reaches the current version once, and refuses a newer database', () => {
     expect(db.pragma('user_version', { simple: true })).toBe(CURRENT_SCHEMA_VERSION);
     expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);

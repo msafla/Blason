@@ -17,7 +17,7 @@ et où les trouver.
 | Autre programme du poste | Session ou jeton exigé (modes `code` et `team`) | Accès direct aux fichiers ; mode `open` |
 | Vol du fichier SQLite | Pas de clé dedans ; droits 0600 | Cartographie des accès : chiffrez le disque |
 | Clé collée par erreur | Détecteur sur chaque champ texte ; valeur ni répétée ni journalisée | Formats inconnus |
-| IA trompée par un texte du registre | Propositions approuvées par une personne, code redemandé | Approbation sans relecture |
+| IA trompée par un texte du registre | Propositions approuvées par une personne, dans le client de l'IA, au terminal ou à l'écran | Approbation sans relecture |
 | Alerte perdue | File persistante, échecs affichés, résumé du lundi | Machine éteinte |
 | Fuite par le réseau | Une seule destination, `slack.com` en HTTPS, sans redirection | Annuaire LDAP ou OIDC configuré |
 
@@ -26,6 +26,11 @@ et où les trouver.
 - Un agent qui a accès à Docker peut lire ou modifier le volume, donc contourner
   le code. Hébergez BLASON sous un autre compte ou sur une autre machine pour
   l'exclure.
+- Approuver dans le client de l'IA ne redemande pas le code. L'historique note le
+  nom du client, déclaré par lui ; il ne prouve pas qui a répondu. Un agent avec
+  un terminal sur la même machine, ou une règle automatique du client, peut
+  répondre à votre place. Désactivez « Approuver là où l'IA est lancée » pour
+  exiger le code. Le mode équipe l'exclut toujours.
 - Ne donnez jamais le code ni un jeton `write` à une IA.
 - L'historique trace les changements, il n'est pas infalsifiable.
 - Ce que lit un assistant peut partir chez le fournisseur de son modèle.

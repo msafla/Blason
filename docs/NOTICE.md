@@ -69,7 +69,8 @@ contient une clé est refusé en entier.
 
 ![Approbations](screenshots/approbations.png)
 
-Lisez chaque ligne avant d'approuver, et décochez celles que vous refusez. Voir
+L'IA demande votre accord dans le terminal où vous l'avez lancée. Cet écran garde
+ce qui attend encore. Lisez chaque ligne avant d'approuver, et décochez celles que vous refusez. Voir
 [MCP.md](MCP.md).
 
 ## Sauvegardes

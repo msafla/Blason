@@ -1,3 +1,4 @@
+import type { InputRequiredResult } from '@modelcontextprotocol/server';
 import { McpBackendError } from './backend-client';
 
 export const MAX_RESULT_BYTES = 512 * 1024;
@@ -47,9 +48,9 @@ export function errorResult(code: string, message = 'Request failed') {
   };
 }
 
-type Handler = () => Promise<ReturnType<typeof envelope>>;
+type Result = ReturnType<typeof envelope> | InputRequiredResult;
 
-export async function guard(handler: Handler) {
+export async function guard<T extends Result>(handler: () => Promise<T>) {
   try {
     return await handler();
   } catch (error) {

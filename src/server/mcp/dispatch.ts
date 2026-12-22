@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
-import { runWithPrivateContext } from '../context';
+import type { AssistantDecision, ProposalDto } from '../../shared/schemas';
+import { actorContext, runWithPrivateContext } from '../context';
 import { AppError, parseGuarded } from '../http/errors';
 import type { Runtime } from '../runtime';
 import { BATCH, isEnabled, isRead, isWrite, READ_OPERATIONS } from './operations';
 import { effectivePolicy } from './policy-store';
-import { propose } from './proposals';
+import { approveProposal, getProposal, propose, rejectProposal } from './proposals';
 
 const EXPORT_MAX_BYTES = 200 * 1024;
 
@@ -90,4 +91,36 @@ export async function dispatchMcp(
   } finally {
     rt.mcpLimiter.release(serverError, rt.clock.monotonicMs());
   }
+}
+
+/**
+ * Applies the answer that a person gave in the client that runs the AI. This is
+ * not an operation: the sandbox has no name for it, only the adapter calls it.
+ */
+export async function decideInAssistant(
+  rt: Runtime,
+  { proposal_id, decision, items, client }: AssistantDecision,
+): Promise<ProposalDto> {
+  const policy = effectivePolicy(rt);
+  if (!policy.assistant_approval) {
+    throw new AppError(
+      403,
+      'assistant_approval_disabled',
+      'This instance does not accept answers from the assistant: use the approval command',
+    );
+  }
+  // A permission switched off after the proposal also stops its approval.
+  if (
+    decision === 'approve' &&
+    getProposal(rt, proposal_id).items.some((item) => !isEnabled(policy, item.operation))
+  ) {
+    throw new AppError(403, 'mcp_operation_disabled', 'This permission is off');
+  }
+  return rt.gate.runExclusive(() =>
+    actorContext.run({ label: `l’utilisateur local dans ${client}` }, () =>
+      decision === 'approve'
+        ? approveProposal(rt, proposal_id, items)
+        : rejectProposal(rt, proposal_id),
+    ),
+  );
 }

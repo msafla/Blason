@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { BackupDto, Page } from '../../shared/schemas';
+import { AssistantDecisionSchema, type BackupDto, type Page } from '../../shared/schemas';
 import { llmsText, openApiDocument } from '../api/openapi';
 import { route } from '../api/register';
 import { requireRecentCode } from '../auth/plugin';
@@ -11,7 +11,7 @@ import { createRestorePreview, restoreBackup } from '../backups/restore';
 import { runDiagnostics } from '../diagnostics/diagnostics';
 import { countDead } from '../domain/connectors';
 import { lastTickOn } from '../engine/scheduler';
-import { AppError, parseInput } from '../http/errors';
+import { AppError, parseGuarded, parseInput } from '../http/errors';
 import {
   applyImport,
   cancelImport,
@@ -19,7 +19,7 @@ import {
   readPreview,
   uploadImport,
 } from '../imports/import';
-import { dispatchMcp } from '../mcp/dispatch';
+import { decideInAssistant, dispatchMcp } from '../mcp/dispatch';
 import { getMcpPolicy, updateMcpPolicy } from '../mcp/policy-store';
 import { approveProposal, getProposal, listProposals, rejectProposal } from '../mcp/proposals';
 import type { Outbox } from '../notify/outbox';
@@ -148,8 +148,8 @@ export function registerInstanceRoutes(
     return rejectProposal(rt, params.id);
   });
 
-  app.post('/internal/mcp/dispatch', async (request) => {
-    // Internal route: never reachable from a browser.
+  // Internal routes: never reachable from a browser.
+  const assertAdapter = (request: FastifyRequest) => {
     if (request.headers.origin !== undefined) {
       throw new AppError(403, 'origin_forbidden', 'Origin is not allowed on the internal dispatch');
     }
@@ -166,7 +166,14 @@ export function registerInstanceRoutes(
     if (!rt.mcpToken || typeof token !== 'string' || !sameSecret(token, rt.mcpToken)) {
       throw new AppError(403, 'invalid_token', 'Invalid MCP token');
     }
+  };
+  app.post('/internal/mcp/dispatch', async (request) => {
+    assertAdapter(request);
     const { operation, input } = parseInput(DispatchBody, request.body);
     return dispatchMcp(app, rt, operation, input ?? {});
+  });
+  app.post('/internal/mcp/decide', async (request) => {
+    assertAdapter(request);
+    return decideInAssistant(rt, parseGuarded(AssistantDecisionSchema, request.body));
   });
 }

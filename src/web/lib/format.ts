@@ -1,15 +1,10 @@
-import type { CredentialDto, CredentialStatus, Severity } from '../../shared/schemas';
+import type { CredentialDto } from '../../shared/schemas';
 import { ApiClientError } from './api';
 
-const DAY = new Intl.DateTimeFormat('fr-FR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+export * from '../../shared/labels';
+
 const MOMENT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 
-export const formatDay = (date: string): string => DAY.format(new Date(`${date}T00:00:00Z`));
 export const formatMoment = (iso: string): string => MOMENT.format(new Date(iso));
 
 export function addDays(date: string, days: number): string {
@@ -35,116 +30,6 @@ export function dueText(key: Pick<CredentialDto, 'current_version' | 'days_left'
     return `${late ? 'Revue en retard' : 'À revoir'} ${daysText(key.days_left)}`;
   return `${late ? 'Expirée' : 'Expire'} ${daysText(key.days_left)}`;
 }
-
-export const STATUS_LABELS: Record<CredentialStatus, string> = {
-  needs_version: 'Clé à saisir',
-  expired: 'Expirée',
-  critical: 'Critique',
-  expiring: 'Bientôt',
-  no_expiry: 'Sans expiration',
-  valid: 'Valide',
-  closed: 'Close',
-  deleted: 'Supprimée',
-};
-export const ENVIRONMENT_LABELS: Record<string, string> = {
-  production: 'Production',
-  staging: 'Préproduction',
-  development: 'Développement',
-  shared: 'Partagé',
-};
-export const KIND_LABELS: Record<string, string> = {
-  api_key: 'Clé API',
-  access_token: 'Jeton d’accès',
-  oauth_client: 'Client OAuth',
-  webhook_secret: 'Secret de webhook',
-  service_account: 'Compte de service',
-  other: 'Autre',
-};
-export const LEVEL_LABELS: Record<string, string> = {
-  read: 'Lecture',
-  write: 'Écriture',
-  admin: 'Administration',
-};
-export const SEVERITY_LABELS: Record<Severity, string> = {
-  info: 'Information',
-  warning: 'Attention',
-  critical: 'Critique',
-};
-export const RECIPIENT_LABELS: Record<string, string> = {
-  channel: 'Canal',
-  owner: 'Responsable',
-  backup: 'Remplaçant',
-};
-export const VERSION_STATE_LABELS: Record<string, string> = {
-  current: 'En service',
-  superseded: 'À révoquer',
-  revoked: 'Révoquée',
-};
-export const SOURCE_LABELS: Record<string, string> = {
-  api: 'Personne ou script',
-  mcp: 'IA, approuvée',
-  import: 'Import',
-  system: 'BLASON',
-};
-export const ACTION_LABELS: Record<string, string> = {
-  created: 'Création',
-  updated: 'Modification',
-  permissions_replaced: 'Permissions remplacées',
-  version_updated: 'Dates corrigées',
-  rotated: 'Renouvellement',
-  version_revoked: 'Version révoquée',
-  closed: 'Clôture',
-  deleted: 'Suppression',
-  restored: 'Restauration',
-  acknowledged: 'Alerte prise en charge',
-};
-export const FIELD_LABELS: Record<string, string> = {
-  name: 'Nom',
-  slug: 'Nom court',
-  label: 'Nom',
-  display_name: 'Nom',
-  description: 'Description',
-  project: 'Projet',
-  app: 'Application',
-  team: 'Équipe',
-  owner: 'Responsable',
-  backup_owner: 'Remplaçant',
-  kind: 'Type',
-  environment: 'Environnement',
-  usage_note: 'Usage',
-  permissions: 'Permissions',
-  issued_on: 'Émise le',
-  expires_on: 'Expire le',
-  review_on: 'À revoir le',
-  no_expiry_reason: 'Motif sans expiration',
-  vault_url: 'Lien du coffre',
-  key_hint: 'Derniers caractères',
-  revoke_by: 'À révoquer avant le',
-  revoked_on: 'Révoquée le',
-  status: 'Statut',
-  days_left: 'Jours restants',
-  due_on: 'Échéance',
-  current_version: 'Version en service',
-  version: 'Version',
-  version_no: 'Version n°',
-  state: 'État',
-  slack_channel_id: 'Canal Slack',
-  slack_user_id: 'Identifiant Slack',
-  email: 'E-mail',
-  console_url: 'Console',
-  default_lifetime_days: 'Durée par défaut (jours)',
-  thresholds: 'Seuils',
-  repeat_expired_days: 'Relance après expiration (jours)',
-  is_default: 'Politique par défaut',
-  alert_policy: 'Politique d’alerte',
-  alert_policy_id: 'Politique d’alerte',
-  alert_time: 'Heure d’envoi',
-  timezone: 'Fuseau horaire',
-  digest_weekday: 'Jour du résumé',
-  revoke_pending: 'Ancienne clé à révoquer',
-  unowned: 'Sans responsable',
-  acknowledged_by: 'Prise en charge par',
-};
 
 const ERRORS: Record<string, string> = {
   unreachable: 'BLASON ne répond pas. Vérifiez qu’il tourne, puis réessayez.',

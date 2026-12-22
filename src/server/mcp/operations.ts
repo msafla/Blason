@@ -319,6 +319,8 @@ export function defaultMcpPolicy(): Switches {
     credentials_enabled: false,
     rotation_enabled: false,
     alerts_enabled: false,
+    // Off until the server says otherwise: the adapter never assumes that it may ask.
+    assistant_approval: false,
   };
 }
 

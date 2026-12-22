@@ -31,7 +31,8 @@ in French.
 - **Retrouver** : filtres, historique avant / après, exports CSV et calendrier,
   import CSV et XLSX.
 - **Travailler avec une IA** : elle lit le registre et propose jusqu'à
-  50 changements à la fois ; vous approuvez ligne par ligne.
+  50 changements à la fois ; vous approuvez ligne par ligne, dans le terminal où
+  elle est lancée.
 - **Se vérifier** : huit contrôles au démarrage et à la demande.
 
 ## Démarrer
