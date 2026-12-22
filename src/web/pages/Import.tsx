@@ -68,7 +68,7 @@ export function Import() {
     form.append('file', file);
     const response = await fetch(`/api/v1/plans/${plan?.id}/imports`, {
       method: 'POST',
-      headers: { 'X-Centurion-Request': '1' },
+      headers: { 'X-Blason-Request': '1' },
       body: form,
     });
     const data = (await response.json()) as UploadResponse & {

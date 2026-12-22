@@ -39,11 +39,11 @@ afterEach(() => {
 const NOW = '2028-04-15T10:00:00.000Z';
 
 function makeRuntime(): { runtime: Runtime; dataDir: string } {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-restore-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-restore-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   handles.push(db);
   const runtime = new Runtime(
     loadConfig({}, { dataDir }),
@@ -214,7 +214,7 @@ describe('crash recovery', () => {
   }
 
   function reopen(dataDir: string): DatabaseHandle {
-    const handle = openDatabase(join(dataDir, 'centurion.sqlite'));
+    const handle = openDatabase(join(dataDir, 'blason.sqlite'));
     handles.push(handle);
     return handle;
   }

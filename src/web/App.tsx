@@ -71,8 +71,8 @@ export function App() {
   useEffect(() => {
     void loadSession();
     const onLost = () => void loadSession();
-    window.addEventListener('centurion:unauthenticated', onLost);
-    return () => window.removeEventListener('centurion:unauthenticated', onLost);
+    window.addEventListener('blason:unauthenticated', onLost);
+    return () => window.removeEventListener('blason:unauthenticated', onLost);
   }, [loadSession]);
 
   if (bootError) {
@@ -109,7 +109,7 @@ function Workspace() {
   const [plans, setPlans] = useState<PlanDto[]>([]);
   const [referentials, setReferentials] = useState<{ slug: string; label: string }[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
-    localStorage.getItem('centurion.plan'),
+    localStorage.getItem('blason.plan'),
   );
   const [error, setError] = useState<string | null>(null);
 
@@ -133,7 +133,7 @@ function Workspace() {
   }, [reloadPlans]);
 
   useEffect(() => {
-    if (selectedId) localStorage.setItem('centurion.plan', selectedId);
+    if (selectedId) localStorage.setItem('blason.plan', selectedId);
   }, [selectedId]);
 
   const plan = plans.find((entry) => entry.id === selectedId) ?? null;
@@ -159,7 +159,7 @@ function Workspace() {
             <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3 lg:flex-nowrap">
               <div className="flex shrink-0 items-center gap-2.5 text-[var(--color-brand-primary)]">
                 <BrandMark className="h-7.5 w-7.5" />
-                <span className="text-lg font-semibold tracking-tight">CENTURION</span>
+                <span className="text-lg font-semibold tracking-tight">BLASON</span>
               </div>
               <nav
                 aria-label="Navigation principale"

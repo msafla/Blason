@@ -1,6 +1,6 @@
-# CENTURION — guide de maintenance
+# BLASON — guide de maintenance
 
-Ce document s'adresse à qui maintient, modifie ou reprend CENTURION. Pour
+Ce document s'adresse à qui maintient, modifie ou reprend BLASON. Pour
 l'usage de l'application, voir la [notice](NOTICE.md) ; pour l'API HTTP, la
 [notice de l'API](API.md) ; pour l'adaptateur IA, [MCP.md](MCP.md).
 
@@ -18,7 +18,7 @@ Hôte IA ──stdio──▶ adaptateur MCP (src/mcp)
 ```
 
 - **Backend** (`src/server`) : API Fastify sous `/api`, garde navigateur
-  (`Host`, `Origin`, `X-Centurion-Request`), domaine métier, sauvegardes,
+  (`Host`, `Origin`, `X-Blason-Request`), domaine métier, sauvegardes,
   imports, rapports PDF/CSV, dispatch MCP interne.
 - **Interface** (`src/web`) : React 19 + Vite, composants shadcn/Radix,
   Tailwind. Aucune ressource externe (police locale, pas de CDN).
@@ -51,13 +51,13 @@ Hôte IA ──stdio──▶ adaptateur MCP (src/mcp)
 
 ### Données d'une instance
 
-Le répertoire de données vaut `CENTURION_DATA_DIR`, ou par défaut
-`~/.local/share/centurion` (Linux). Dans Docker : `/data/app`, dans le volume
-`centurion-data`.
+Le répertoire de données vaut `BLASON_DATA_DIR`, ou par défaut
+`~/.local/share/blason` (Linux). Dans Docker : `/data/app`, dans le volume
+`blason-data`.
 
 | Élément | Contenu |
 | --- | --- |
-| `centurion.sqlite` (+ `-wal`, `-shm`) | Base de l'application |
+| `blason.sqlite` (+ `-wal`, `-shm`) | Base de l'application |
 | `backups/` | Sauvegardes `<uuid>.sqlite` et manifestes `<uuid>.json` |
 | `evidence/` | Justificatifs, nommés `<uuid>.bin`, hash SHA-256 en base |
 | `imports/`, `exports/` | Fichiers temporaires, nettoyés au démarrage et périodiquement |
@@ -71,16 +71,16 @@ Ne jamais versionner ces fichiers (le `.gitignore` les exclut).
 
 | Variable | Effet |
 | --- | --- |
-| `CENTURION_DATA_DIR` | Répertoire de données |
-| `CENTURION_LISTEN_HOST` | `127.0.0.1` (défaut) ou `0.0.0.0` (conteneur uniquement) |
-| `CENTURION_DEMO=1` | Mode démo (utilisé par `npm run dev:demo`) |
-| `CENTURION_DEV=1` / `NODE_ENV=development` | Mode développement (origine Vite `:5173` autorisée) |
-| `CENTURION_PUBLIC_URL` | Origine publique (défaut `http://127.0.0.1:4317`) ; hors bouclage : `https://` et authentification obligatoires |
-| `CENTURION_TRUST_PROXY=1` | Faire confiance à `X-Forwarded-*` (derrière un reverse proxy) |
-| `CENTURION_AUTH_PROVIDERS` | `ldap`, `oidc`, `ldap,oidc` ; vide = mode local sans connexion |
-| `CENTURION_LDAP_*`, `CENTURION_OIDC_*`, `CENTURION_SESSION_*` | Voir [AUTH.md](AUTH.md#7-référence-des-variables) |
+| `BLASON_DATA_DIR` | Répertoire de données |
+| `BLASON_LISTEN_HOST` | `127.0.0.1` (défaut) ou `0.0.0.0` (conteneur uniquement) |
+| `BLASON_DEMO=1` | Mode démo (utilisé par `npm run dev:demo`) |
+| `BLASON_DEV=1` / `NODE_ENV=development` | Mode développement (origine Vite `:5173` autorisée) |
+| `BLASON_PUBLIC_URL` | Origine publique (défaut `http://127.0.0.1:4327`) ; hors bouclage : `https://` et authentification obligatoires |
+| `BLASON_TRUST_PROXY=1` | Faire confiance à `X-Forwarded-*` (derrière un reverse proxy) |
+| `BLASON_AUTH_PROVIDERS` | `ldap`, `oidc`, `ldap,oidc` ; vide = mode local sans connexion |
+| `BLASON_LDAP_*`, `BLASON_OIDC_*`, `BLASON_SESSION_*` | Voir [AUTH.md](AUTH.md#7-référence-des-variables) |
 
-Le port (`4317`) est fixe. L'origine de bouclage `http://127.0.0.1:4317` reste
+Le port (`4327`) est fixe. L'origine de bouclage `http://127.0.0.1:4327` reste
 toujours acceptée (healthcheck, adaptateur MCP).
 
 ### Authentification
@@ -125,7 +125,7 @@ npm run dev          # backend + Vite sur http://127.0.0.1:5173
 npm run dev:demo     # démo reproductible : data/demo, horloge fixe 2028-04-15, plan 2028
 npm run demo:reset -- --confirm   # remet la démo à zéro (refuse hors data/demo ou si une instance tourne)
 npm run build        # typecheck, UI (Vite) puis API et adaptateur MCP (esbuild) dans dist/
-npm run start        # UI compilée + API sur http://127.0.0.1:4317
+npm run start        # UI compilée + API sur http://127.0.0.1:4327
 npm run diagnose     # état de l'instance locale
 npm run capture      # régénère docs/screenshots à partir de la démo
 ```
@@ -176,9 +176,9 @@ Règle du projet : tout changement de comportement est accompagné d'un test.
   appartient à l'utilisateur de l'application.
 - Images de base épinglées par digest ; Dependabot (`.github/dependabot.yml`)
   propose les mises à jour des images, des actions et des paquets npm.
-- `compose.yaml` utilise l'image publiée (`ghcr.io/msafla/centurion`) ;
+- `compose.yaml` utilise l'image publiée (`ghcr.io/msafla/blason`) ;
   `compose.build.yaml` la remplace par un build local. `deploy/compose.public.yaml`
-  sert CENTURION derrière Caddy en HTTPS.
+  sert BLASON derrière Caddy en HTTPS.
 - `compose.yaml` : système de fichiers en lecture seule, `tmpfs /tmp`,
   `cap_drop: [ALL]`, `no-new-privileges`, `pids_limit: 128`, `mem_limit: 512m`,
   port publié sur `127.0.0.1` seulement.
@@ -187,16 +187,16 @@ Règle du projet : tout changement de comportement est accompagné d'un test.
 Diagnostic d'un conteneur (pas de shell dans l'image) :
 
 ```bash
-docker logs centurion
-docker inspect -f '{{.State.Health.Status}}' centurion
-curl -H 'Host: 127.0.0.1:4317' http://127.0.0.1:4317/health
+docker logs blason
+docker inspect -f '{{.State.Health.Status}}' blason
+curl -H 'Host: 127.0.0.1:4327' http://127.0.0.1:4327/health
 ```
 
 Sauvegarder le volume hors de Docker :
 
 ```bash
-docker run --rm -v centurion-data:/data -v "$PWD":/out debian:trixie-slim \
-  tar czf /out/centurion-data.tgz -C /data .
+docker run --rm -v blason-data:/data -v "$PWD":/out debian:trixie-slim \
+  tar czf /out/blason-data.tgz -C /data .
 ```
 
 Préférer toutefois les sauvegardes de l'application (cohérentes, cataloguées) :
@@ -223,17 +223,17 @@ Préférer toutefois les sauvegardes de l'application (cohérentes, cataloguées
 Toutes les actions sont épinglées par SHA de commit.
 
 Au premier push, le paquet GHCR est **privé** : dans GitHub, *Packages →
-centurion → Package settings → Change visibility → Public*, une seule fois.
+blason → Package settings → Change visibility → Public*, une seule fois.
 
 Vérifier une image publiée (cosign **3 ou plus récent** : la signature est
 au format *bundle* Sigstore, que cosign 2 ne lit pas) :
 
 ```bash
-cosign verify ghcr.io/msafla/centurion@sha256:<digest> \
-  --certificate-identity https://github.com/msafla/centurion/.github/workflows/release.yml@refs/tags/vX.Y.Z \
+cosign verify ghcr.io/msafla/blason@sha256:<digest> \
+  --certificate-identity https://github.com/msafla/blason/.github/workflows/release.yml@refs/tags/vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/msafla/centurion@sha256:<digest> --repo msafla/centurion
-docker buildx imagetools inspect ghcr.io/msafla/centurion:X.Y.Z --format '{{ json .SBOM }}'
+gh attestation verify oci://ghcr.io/msafla/blason@sha256:<digest> --repo msafla/blason
+docker buildx imagetools inspect ghcr.io/msafla/blason:X.Y.Z --format '{{ json .SBOM }}'
 ```
 
 ## 7. Publier une version
@@ -246,7 +246,7 @@ docker buildx imagetools inspect ghcr.io/msafla/centurion:X.Y.Z --format '{{ jso
 3. Vérifier : `npm run check`, `npm run build`, `npm run test:e2e`,
    `npm run audit:deps`, build Docker.
 4. Committer, pousser `main`, puis le tag annoté :
-   `git tag -a vx.y.z -m "CENTURION vx.y.z" && git push origin vx.y.z`.
+   `git tag -a vx.y.z -m "BLASON vx.y.z" && git push origin vx.y.z`.
 5. Suivre le workflow `release` : l'image paraît sur GHCR, puis la release avec
    les notes du changelog et le `compose.yaml` épinglé.
 
@@ -268,7 +268,7 @@ Ne jamais déplacer un tag déjà publié : corriger par une version suivante.
 
 - Gardes navigateur dans `src/server/http/guards.ts` : `Host` autorisé, refus
   `Sec-Fetch-Site: cross-site` (sauf navigation de premier niveau vers une page
-  de l'application), `Origin` canonique et `X-Centurion-Request: 1` pour toute
+  de l'application), `Origin` canonique et `X-Blason-Request: 1` pour toute
   mutation en session. Une requête `Authorization: Bearer` en est dispensée,
   car un jeton n'est pas un identifiant ambiant. En mode local, ces gardes ne
   protègent pas contre un autre processus local.
@@ -293,7 +293,7 @@ Ne jamais déplacer un tag déjà publié : corriger par une version suivante.
 | --- | --- | --- |
 | `npm ci` : `notsup Required: {"node":">=24 <25"}` | Mauvaise version de Node | Node 24, ou l'image `node:24-trixie-slim` |
 | Démarrage refusé, verrou présent | Une autre instance utilise le même répertoire | Arrêter l'autre instance ; ne pas supprimer le verrou à la main si elle tourne |
-| `403 host_not_allowed` | En-tête `Host` différent de `127.0.0.1:4317` | Passer par `http://127.0.0.1:4317` |
+| `403 host_not_allowed` | En-tête `Host` différent de `127.0.0.1:4327` | Passer par `http://127.0.0.1:4327` |
 | `503 maintenance_in_progress` | Restauration en cours | Réessayer quelques secondes plus tard |
-| Adaptateur MCP : `backend_unavailable` | Backend arrêté ou `runtime/` illisible | Démarrer le backend, vérifier `CENTURION_DATA_DIR` |
+| Adaptateur MCP : `backend_unavailable` | Backend arrêté ou `runtime/` illisible | Démarrer le backend, vérifier `BLASON_DATA_DIR` |
 | Code Mode : `execution_failed` / `timeout` | Script trop long, boucle, trop d'appels | Réduire le travail par exécution |

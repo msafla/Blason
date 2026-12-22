@@ -1,20 +1,20 @@
-# Marque CENTURION
+# Marque BLASON
 
 Signe retenu : **piste A — le cimier**. Douze barres verticales en arc de cercle
 posées sur une ligne de base : les douze mois du plan annuel, pleins quand le
 mois est réalisé, en contour quand il est à venir. La ligne de base évoque le
-cimier transversal du centurion, sans casque ni attribut militaire. Le logotype
-« CENTURION » est vectorisé en Poppins Light (300) avec un espacement légèrement
+cimier transversal du blason, sans casque ni attribut militaire. Le logotype
+« BLASON » est vectorisé en Poppins Light (300) avec un espacement légèrement
 ouvert ; aucune police externe n'est embarquée dans les SVG.
 
 ## Fichiers
 
 | Fichier | Usage |
 | --- | --- |
-| `centurion-mark.svg` | Symbole seul, carré (viewBox 64×64), fond clair |
-| `centurion-mark-dark.svg` | Symbole seul, fond sombre (barres blanches, ligne de base verte) |
-| `centurion-logo.svg` | Symbole + logotype, pour fond clair |
-| `centurion-logo-dark.svg` | Symbole + logotype, pour fond sombre (accent vert sur la ligne de base) |
+| `blason-mark.svg` | Symbole seul, carré (viewBox 64×64), fond clair |
+| `blason-mark-dark.svg` | Symbole seul, fond sombre (barres blanches, ligne de base verte) |
+| `blason-logo.svg` | Symbole + logotype, pour fond clair |
+| `blason-logo-dark.svg` | Symbole + logotype, pour fond sombre (accent vert sur la ligne de base) |
 | `favicon.svg` | Version petite taille : 5 barres de 2 px sur la grille 16×16 (espaces 1 px, base pleine 2 px), lisible à 16 px ; variante `prefers-color-scheme: dark` intégrée (barres blanches, base verte) |
 
 ## Couleurs
@@ -50,10 +50,10 @@ accent (contraste ≈ 10,5:1 sur `#360058`). Contraste symbole/fond exigé :
 
 ## Usages
 
-- En-tête du dépôt (README) et profil GitHub : `centurion-logo.svg` sur fond
-  clair, `centurion-logo-dark.svg` sur fond sombre (bascule via
+- En-tête du dépôt (README) et profil GitHub : `blason-logo.svg` sur fond
+  clair, `blason-logo-dark.svg` sur fond sombre (bascule via
   `prefers-color-scheme` quand le rendu le permet).
-- Application web : `favicon.svg` en favicon, `centurion-mark.svg` dans
-  l'en-tête de navigation à côté du nom « CENTURION ».
+- Application web : `favicon.svg` en favicon, `blason-mark.svg` dans
+  l'en-tête de navigation à côté du nom « BLASON ».
 - Le symbole seul sert d'avatar, d'icône d'onglet et de pictogramme dans les
   communications courtes.

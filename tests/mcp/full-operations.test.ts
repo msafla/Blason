@@ -15,8 +15,8 @@ import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const TOKEN = 'test-token-32-bytes-0123456789ab';
 
 const apps: FastifyInstance[] = [];
@@ -31,11 +31,11 @@ afterEach(async () => {
 });
 
 async function makeApp(allWrites: boolean) {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-mcp-ops-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-mcp-ops-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   const runtime = new Runtime(
     loadConfig({}, { dataDir }),
     fixedClock('2028-04-15T10:00:00.000Z'),
@@ -63,7 +63,7 @@ async function makeApp(allWrites: boolean) {
 const ui = {
   host: HOST,
   origin: ORIGIN,
-  'x-centurion-request': '1',
+  'x-blason-request': '1',
   'content-type': 'application/json',
 };
 
@@ -71,7 +71,7 @@ async function call(app: FastifyInstance, tool: string, args: unknown) {
   const res = await app.inject({
     method: 'POST',
     url: '/internal/mcp/dispatch',
-    headers: { host: HOST, 'content-type': 'application/json', 'x-centurion-mcp-token': TOKEN },
+    headers: { host: HOST, 'content-type': 'application/json', 'x-blason-mcp-token': TOKEN },
     payload: { tool, arguments: args },
   });
   return { status: res.statusCode, body: res.json() as Record<string, unknown> };
@@ -292,7 +292,7 @@ describe('every business operation through MCP', () => {
         method: 'POST',
         url: '/internal/mcp/dispatch',
         remoteAddress,
-        headers: { host: HOST, 'content-type': 'application/json', 'x-centurion-mcp-token': TOKEN },
+        headers: { host: HOST, 'content-type': 'application/json', 'x-blason-mcp-token': TOKEN },
         payload: { tool: 'list_plans', arguments: {} },
       });
       expect(res.statusCode).toBe(403);
@@ -301,7 +301,7 @@ describe('every business operation through MCP', () => {
     const wrong = await app.inject({
       method: 'POST',
       url: '/internal/mcp/dispatch',
-      headers: { host: HOST, 'content-type': 'application/json', 'x-centurion-mcp-token': 'x' },
+      headers: { host: HOST, 'content-type': 'application/json', 'x-blason-mcp-token': 'x' },
       payload: { tool: 'list_plans', arguments: {} },
     });
     expect((wrong.json() as { error: { code: string } }).error.code).toBe('invalid_token');

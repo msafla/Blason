@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        CENTURION reste volontairement mono-utilisateur et local (voir « Limites et hors périmètre » dans le README).
-        CENTURION is single-user and local by design (see the README's scope section).
+        BLASON reste volontairement mono-utilisateur et local (voir « Limites et hors périmètre » dans le README).
+        BLASON is single-user and local by design (see the README's scope section).
   - type: textarea
     id: need
     attributes:

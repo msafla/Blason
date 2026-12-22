@@ -6,9 +6,9 @@ const demo = process.argv.includes('--demo');
 const env: NodeJS.ProcessEnv = { ...process.env };
 
 if (demo) {
-  env.CENTURION_DEMO = '1';
-  env.CENTURION_DATA_DIR = env.CENTURION_DATA_DIR ?? resolve('data', 'demo');
-  const dbPath = resolve(env.CENTURION_DATA_DIR, 'centurion.sqlite');
+  env.BLASON_DEMO = '1';
+  env.BLASON_DATA_DIR = env.BLASON_DATA_DIR ?? resolve('data', 'demo');
+  const dbPath = resolve(env.BLASON_DATA_DIR, 'blason.sqlite');
   // Seed only when empty; never reset implicitly.
   if (!existsSync(dbPath)) {
     execFileSync('tsx', ['scripts/seed-demo.ts'], { stdio: 'inherit', env });

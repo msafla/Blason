@@ -1,8 +1,8 @@
-# Contribuer à CENTURION
+# Contribuer à BLASON
 
 *English speakers: issues and pull requests in English are welcome.*
 
-CENTURION est maintenu par une seule personne, sans support garanti. Les
+BLASON est maintenu par une seule personne, sans support garanti. Les
 contributions restent bienvenues, surtout les corrections de bugs, les
 améliorations de sécurité et de documentation.
 

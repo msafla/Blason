@@ -159,8 +159,8 @@ export async function registerAuth(
   app.decorateRequest('identity', null);
 
   const enabled = config.auth.mode === 'enabled';
-  const sessionCookie = config.secureCookies ? '__Host-centurion_session' : 'centurion_session';
-  const oidcCookie = config.secureCookies ? '__Host-centurion_oidc' : 'centurion_oidc';
+  const sessionCookie = config.secureCookies ? '__Host-blason_session' : 'blason_session';
+  const oidcCookie = config.secureCookies ? '__Host-blason_oidc' : 'blason_oidc';
   const cookieBase = {
     path: '/',
     httpOnly: true,
@@ -188,7 +188,7 @@ export async function registerAuth(
       // A request that presents credentials uses only them, never the cookie.
       const resolved = token ? store.resolveToken(token, at) : null;
       if (!resolved) {
-        reply.header('WWW-Authenticate', 'Bearer realm="centurion", error="invalid_token"');
+        reply.header('WWW-Authenticate', 'Bearer realm="blason", error="invalid_token"');
         return done(new AppError(401, 'invalid_token', 'Invalid, expired or revoked API token'));
       }
       identity = {
@@ -211,7 +211,7 @@ export async function registerAuth(
       (path.startsWith('/api/') && !PUBLIC_API.has(path)) || path.startsWith('/exports/');
     if (protectedPath) {
       if (!identity) {
-        reply.header('WWW-Authenticate', 'Bearer realm="centurion"');
+        reply.header('WWW-Authenticate', 'Bearer realm="blason"');
         return done(new AppError(401, 'authentication_required', 'Sign in or send an API token'));
       }
       if (identity.kind === 'token' && requiresSession(request.method, path)) {
@@ -312,7 +312,7 @@ export async function registerAuth(
       }
       throttle.fail(keys, at);
       if (cause.reason === 'no_role') {
-        throw new AppError(403, 'no_role', 'Your account has no CENTURION role');
+        throw new AppError(403, 'no_role', 'Your account has no BLASON role');
       }
       throw new AppError(401, 'invalid_credentials', 'Invalid username or password');
     }

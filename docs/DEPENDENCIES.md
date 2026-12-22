@@ -1,4 +1,4 @@
-# CENTURION — dépendances verrouillées (T0)
+# BLASON — dépendances verrouillées (T0)
 
 Relevé : 3 octobre 2026. Toutes les versions sont exactes (`save-exact=true`),
 vérifiées dans le registre npm et installées depuis `package-lock.json`.

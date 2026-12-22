@@ -145,7 +145,7 @@ export class LdapAuthenticator implements PasswordAuthenticator {
         groups.push(...found.searchEntries.map((group) => group.dn));
       }
       const role = roleFromGroups(groups, config.roleGroups);
-      if (!role) throw new LoginRejected('no_role', 'No CENTURION role for this account');
+      if (!role) throw new LoginRejected('no_role', 'No BLASON role for this account');
 
       return {
         subject: `ldap:${normalizeDn(entry.dn)}`,

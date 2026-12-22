@@ -1,19 +1,19 @@
-# CENTURION served to a team over HTTPS, with sign-in (LDAP and/or Google).
+# BLASON served to a team over HTTPS, with sign-in (LDAP and/or Google).
 #
-#   cp deploy/centurion.env.example deploy/centurion.env   # fill it in
-#   export CENTURION_DOMAIN=grc.example.com                 # DNS points here
+#   cp deploy/blason.env.example deploy/blason.env   # fill it in
+#   export BLASON_DOMAIN=grc.example.com                 # DNS points here
 #   docker compose -f deploy/compose.public.yaml up -d
 #
 # Caddy obtains and renews the TLS certificate automatically (ports 80/443).
-# CENTURION refuses to start on a non-loopback public URL without
+# BLASON refuses to start on a non-loopback public URL without
 # authentication or without https://.
 services:
-  centurion:
-    image: ghcr.io/msafla/centurion:${CENTURION_VERSION:-latest}
-    env_file: centurion.env
-    expose: ["4317"]
+  blason:
+    image: ghcr.io/msafla/blason:${BLASON_VERSION:-latest}
+    env_file: blason.env
+    expose: ["4327"]
     volumes:
-      - centurion-data:/data
+      - blason-data:/data
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -26,13 +26,13 @@ services:
 
   caddy:
     image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
-    depends_on: [centurion]
+    depends_on: [blason]
     ports:
       - "80:80"
       - "443:443"
     environment:
-      CENTURION_DOMAIN: ${CENTURION_DOMAIN:?set CENTURION_DOMAIN}
-    command: caddy reverse-proxy --from ${CENTURION_DOMAIN} --to centurion:4317
+      BLASON_DOMAIN: ${BLASON_DOMAIN:?set BLASON_DOMAIN}
+    command: caddy reverse-proxy --from ${BLASON_DOMAIN} --to blason:4327
     volumes:
       - caddy-data:/data
     cap_drop: [ALL]
@@ -42,5 +42,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  centurion-data:
+  blason-data:
   caddy-data:

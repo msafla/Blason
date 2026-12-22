@@ -1,6 +1,6 @@
 # Changelog
 
-Toutes les évolutions notables de CENTURION sont consignées ici.
+Toutes les évolutions notables de BLASON sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ;
 versions : [SemVer](https://semver.org/lang/fr/).
 
@@ -10,7 +10,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
 
 - `unzipper` forcé en 0.12.5 (dépendance d'`exceljs`) : corrige CVE-2026-59972
   (HIGH, écriture de fichier arbitraire « Zip Slip »), signalée par Trivy sur
-  l'image. L'import XLSX de CENTURION lit le classeur en mémoire et n'appelait
+  l'image. L'import XLSX de BLASON lit le classeur en mémoire et n'appelait
   pas le lecteur `unzipper` vulnérable ; la correction retire la dépendance
   vulnérable de l'image.
 
@@ -50,7 +50,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
 ### Modifié
 
 - MCP : le Code Mode (`search_api` + `execute`) est désormais le seul mode ;
-  `CENTURION_MCP_MODE=tools` arrête le serveur avec un message explicite.
+  `BLASON_MCP_MODE=tools` arrête le serveur avec un message explicite.
 - Schéma de base 5 (migration `005_mcp_operations.sql`) : propositions sans
   plan et route cible enregistrée, nouvelles colonnes de permissions.
 - Une opération appliquée depuis une proposition MCP est signée `mcp` dans
@@ -84,7 +84,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
   L'ancien préfixe `/api/...` reste servi comme alias déprécié (`Deprecation`,
   `Link` vers `/api/v1`). `GET /api/v1` décrit l'instance. L'interface web
   utilise `/api/v1`.
-- **Authentification activable** (`CENTURION_AUTH_PROVIDERS=ldap,oidc`) ; le
+- **Authentification activable** (`BLASON_AUTH_PROVIDERS=ldap,oidc`) ; le
   mode local sans connexion reste le défaut :
   - LDAP (OpenLDAP, Active Directory) en *search-then-bind*, LDAPS ou StartTLS,
     CA personnalisée, rôle déduit des groupes ;
@@ -95,18 +95,18 @@ versions : [SemVer](https://semver.org/lang/fr/).
     expiration absolue et par inactivité ;
   - page de connexion, menu utilisateur, bandeau « lecture seule » ;
   - gestion des comptes par les administrateurs.
-- **Jetons d'API personnels** (`Authorization: Bearer cent_…`) : portée `read`,
+- **Jetons d'API personnels** (`Authorization: Bearer blas_…`) : portée `read`,
   `write` ou `admin` plafonnée par le rôle, expiration obligatoire, révocation,
   stockage haché. Créés et révoqués dans Paramètres → Jetons d'API.
 - Journal d'audit : champ `actor` (qui a fait l'action). Schéma 4.
-- `CENTURION_PUBLIC_URL` et `CENTURION_TRUST_PROXY` pour servir CENTURION
+- `BLASON_PUBLIC_URL` et `BLASON_TRUST_PROXY` pour servir BLASON
   derrière un reverse proxy HTTPS. Le serveur refuse de démarrer sur une
   adresse publique sans HTTPS ou sans authentification. HSTS en HTTPS.
-- `deploy/compose.public.yaml` (CENTURION derrière Caddy, certificat
-  automatique) et `deploy/centurion.env.example`.
+- `deploy/compose.public.yaml` (BLASON derrière Caddy, certificat
+  automatique) et `deploy/blason.env.example`.
 - Tutoriel [docs/AUTH.md](docs/AUTH.md) : OpenLDAP, Active Directory, Google,
   autres fournisseurs OIDC, jetons, dépannage.
-- **Image publiée sur GHCR** (`ghcr.io/msafla/centurion`, amd64 et arm64) par
+- **Image publiée sur GHCR** (`ghcr.io/msafla/blason`, amd64 et arm64) par
   le workflow de release :
   - publication bloquée si Trivy trouve une vulnérabilité HIGH ou CRITICAL
     corrigeable ;
@@ -117,7 +117,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
   `docker compose up -d`.
 - Actions GitHub épinglées par SHA, images de base épinglées par digest,
   Dependabot pour les actions, Docker et npm. Scan Trivy bloquant aussi en CI.
-- *Code Mode* MCP optionnel (`CENTURION_MCP_MODE=code`) : deux outils,
+- *Code Mode* MCP optionnel (`BLASON_MCP_MODE=code`) : deux outils,
   `search_api` (déclarations TypeScript des opérations autorisées) et `execute`
   (JavaScript exécuté dans QuickJS/WebAssembly, dans un worker terminé à
   l'échéance ; 15 s, 32 MiB, 50 appels d'API par exécution). Mêmes
@@ -127,7 +127,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
 ### Corrigé
 
 - Suppression d'un justificatif depuis l'interface : la requête `DELETE`
-  partait sans `X-Centurion-Request` et était refusée (`403`).
+  partait sans `X-Blason-Request` et était refusée (`403`).
 - Fiche contrôle : les réalisations venaient des 100 premières occurrences du
   plan ; au-delà, certaines manquaient. Nouveau filtre `control_id` sur
   `GET /api/plans/:planId/occurrences`, parcouru page par page.
@@ -135,7 +135,7 @@ versions : [SemVer](https://semver.org/lang/fr/).
   désormais en bandeau.
 - Import : colonnes pré-associées quand l'en-tête porte le nom attendu ; date
   d'effet par défaut calée sur l'année du plan (elle était figée à 2028-07-01).
-- Un lien vers CENTURION ouvert depuis un autre site (e-mail, retour du
+- Un lien vers BLASON ouvert depuis un autre site (e-mail, retour du
   fournisseur d'identité) était refusé (`cross_site_forbidden`). Les
   navigations de premier niveau vers les pages sont désormais admises ; l'API
   reste fermée aux requêtes intersites.
@@ -218,7 +218,7 @@ Première version publique.
   téléchargement (`Content-Disposition`), y compris pour des données issues
   d'une sauvegarde restaurée.
 
-[Non publié]: https://github.com/msafla/centurion/compare/v1.2.0...HEAD
-[1.2.0]: https://github.com/msafla/centurion/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/msafla/centurion/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/msafla/centurion/releases/tag/v1.0.0
+[Non publié]: https://github.com/msafla/blason/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/msafla/blason/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/msafla/blason/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/msafla/blason/releases/tag/v1.0.0

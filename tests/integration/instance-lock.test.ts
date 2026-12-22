@@ -52,7 +52,7 @@ function waitForOutput(child: ChildProcess, marker: string, timeoutMs = 15_000):
 
 describe('single owner lock', () => {
   it('refuses a second real process and releases cleanly', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'centurion-lock-'));
+    const dir = mkdtempSync(join(tmpdir(), 'blason-lock-'));
     dirs.push(dir);
 
     const first = startHolder(dir);

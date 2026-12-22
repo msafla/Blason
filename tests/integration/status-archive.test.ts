@@ -13,8 +13,8 @@ import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const apps: FastifyInstance[] = [];
@@ -35,11 +35,11 @@ afterEach(async () => {
 });
 
 async function makeApp(): Promise<{ app: FastifyInstance; runtime: Runtime }> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-status-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-status-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   const runtime = new Runtime(
     loadConfig({}, { dataDir }),
     fixedClock(CLOCK),
@@ -59,7 +59,7 @@ function headers(extra: Record<string, string> = {}): Record<string, string> {
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
     ...extra,
   };

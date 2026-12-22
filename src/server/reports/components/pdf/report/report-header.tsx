@@ -17,7 +17,7 @@ export function ReportPageHeader({ report }: { report: ReportDto }) {
       }}
     >
       <Text variant="xs" color={theme.colors.primary} weight="medium">
-        CENTURION
+        BLASON
       </Text>
       <Text variant="xs" color={theme.colors.mutedForeground}>
         {'  ·  '}

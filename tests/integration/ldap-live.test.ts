@@ -3,24 +3,24 @@ import { loadAuthConfig } from '../../src/server/auth/config';
 import { LdapAuthenticator } from '../../src/server/auth/ldap';
 
 // Runs only against a real directory seeded with docs/auth/openldap-seed.ldif:
-//   CENTURION_TEST_LDAP_URL=ldaps://ldap.test CENTURION_TEST_LDAP_CA=/path/ca.crt npx vitest run tests/integration/ldap-live.test.ts
-const url = process.env.CENTURION_TEST_LDAP_URL;
+//   BLASON_TEST_LDAP_URL=ldaps://ldap.test BLASON_TEST_LDAP_CA=/path/ca.crt npx vitest run tests/integration/ldap-live.test.ts
+const url = process.env.BLASON_TEST_LDAP_URL;
 
 describe.skipIf(!url)('LDAP against a live OpenLDAP', () => {
   const authenticator = () =>
     new LdapAuthenticator(
       loadAuthConfig({
-        CENTURION_AUTH_PROVIDERS: 'ldap',
-        CENTURION_LDAP_URL: url ?? '',
-        CENTURION_LDAP_STARTTLS: process.env.CENTURION_TEST_LDAP_STARTTLS ?? '',
-        CENTURION_LDAP_ALLOW_PLAINTEXT: process.env.CENTURION_TEST_LDAP_ALLOW_PLAINTEXT ?? '',
-        CENTURION_LDAP_CA_FILE: process.env.CENTURION_TEST_LDAP_CA ?? '',
-        CENTURION_LDAP_BIND_DN: 'cn=centurion,dc=example,dc=org',
-        CENTURION_LDAP_BIND_PASSWORD: 'bind-secret',
-        CENTURION_LDAP_USER_BASE_DN: 'ou=people,dc=example,dc=org',
-        CENTURION_LDAP_GROUP_BASE_DN: 'ou=groups,dc=example,dc=org',
-        CENTURION_LDAP_ADMIN_GROUPS: 'cn=centurion-admins,ou=groups,dc=example,dc=org',
-        CENTURION_LDAP_VIEWER_GROUPS: 'cn=centurion-viewers,ou=groups,dc=example,dc=org',
+        BLASON_AUTH_PROVIDERS: 'ldap',
+        BLASON_LDAP_URL: url ?? '',
+        BLASON_LDAP_STARTTLS: process.env.BLASON_TEST_LDAP_STARTTLS ?? '',
+        BLASON_LDAP_ALLOW_PLAINTEXT: process.env.BLASON_TEST_LDAP_ALLOW_PLAINTEXT ?? '',
+        BLASON_LDAP_CA_FILE: process.env.BLASON_TEST_LDAP_CA ?? '',
+        BLASON_LDAP_BIND_DN: 'cn=blason,dc=example,dc=org',
+        BLASON_LDAP_BIND_PASSWORD: 'bind-secret',
+        BLASON_LDAP_USER_BASE_DN: 'ou=people,dc=example,dc=org',
+        BLASON_LDAP_GROUP_BASE_DN: 'ou=groups,dc=example,dc=org',
+        BLASON_LDAP_ADMIN_GROUPS: 'cn=blason-admins,ou=groups,dc=example,dc=org',
+        BLASON_LDAP_VIEWER_GROUPS: 'cn=blason-viewers,ou=groups,dc=example,dc=org',
       }).ldap as NonNullable<ReturnType<typeof loadAuthConfig>['ldap']>,
     );
 

@@ -1,6 +1,6 @@
-# CENTURION — piloter CENTURION depuis un assistant IA (MCP)
+# BLASON — piloter BLASON depuis un assistant IA (MCP)
 
-CENTURION est conçu pour être travaillé avec un assistant IA : tout ce que fait
+BLASON est conçu pour être travaillé avec un assistant IA : tout ce que fait
 l'interface (consulter, créer un plan, créer ou modifier un contrôle, changer
 un planning, archiver, lier des clauses, renseigner une réalisation, exporter)
 se fait aussi depuis Claude, Codex, Mistral Vibe ou tout client MCP.
@@ -9,7 +9,7 @@ Deux règles ne changent jamais :
 
 - **Une IA propose, une personne décide.** Chaque écriture crée une
   *proposition* ; rien ne change avant qu'une personne l'approuve dans
-  CENTURION (Paramètres → Approbations MCP).
+  BLASON (Paramètres → Approbations MCP).
 - **L'administration reste humaine.** Comptes, jetons d'API, sauvegardes et
   restaurations, permissions MCP et approbations ne sont pas accessibles par
   MCP.
@@ -33,8 +33,8 @@ Le serveur MCP n'expose que **deux outils** à l'assistant, sur le modèle du
 
 | Outil | Rôle |
 | --- | --- |
-| `search_api({ query? })` | Renvoie les déclarations TypeScript des opérations disponibles (`centurion.list_plans(input): Promise<…>`…), filtrées par mots-clés. Sans `query` : toute l'API. |
-| `execute({ code })` | Exécute du JavaScript (corps d'une fonction `async`) qui appelle `await centurion.<opération>(input)` et renvoie une valeur JSON. |
+| `search_api({ query? })` | Renvoie les déclarations TypeScript des opérations disponibles (`blason.list_plans(input): Promise<…>`…), filtrées par mots-clés. Sans `query` : toute l'API. |
+| `execute({ code })` | Exécute du JavaScript (corps d'une fonction `async`) qui appelle `await blason.<opération>(input)` et renvoie une valeur JSON. |
 
 L'assistant lit l'API, puis écrit un petit programme qui enchaîne les appels,
 filtre et agrège. Seul le résultat final (et les `console.log`) revient dans la
@@ -46,46 +46,46 @@ Exemple de code envoyé à `execute` par l'assistant :
 
 ```js
 // « Quels contrôles ISO 27001 sont non conformes cette année, et qui en est responsable ? »
-const plan = (await centurion.list_plans({})).items[0];
-const page = await centurion.list_occurrences({
+const plan = (await blason.list_plans({})).items[0];
+const page = await blason.list_occurrences({
   plan_id: plan.id,
   filters: { referentiel: 'iso_27001', conformite: 'non_conforme' },
   page_size: 100,
 });
 const rows = [];
 for (const occ of page.items) {
-  const control = await centurion.get_control({ plan_id: plan.id, control_id: occ.control_id });
+  const control = await blason.get_control({ plan_id: plan.id, control_id: occ.control_id });
   rows.push({ date: occ.occurrence_date, code: occ.code, responsable: control.owner_name });
 }
 return rows;
 ```
 
 Le Code Mode est le seul mode : l'ancien mode « un outil MCP par opération »
-n'existe plus (`CENTURION_MCP_MODE=tools` arrête le serveur avec un message
+n'existe plus (`BLASON_MCP_MODE=tools` arrête le serveur avec un message
 explicite).
 
 ---
 
 ## 2. Tutoriel : connecter son assistant
 
-### Étape 1 — Démarrer CENTURION
+### Étape 1 — Démarrer BLASON
 
 ```bash
-curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+curl -fsSLO https://github.com/msafla/blason/releases/latest/download/compose.yaml
 docker compose up -d
 ```
 
-Le conteneur s'appelle `centurion`. `docker compose up -d` démarre
+Le conteneur s'appelle `blason`. `docker compose up -d` démarre
 l'application (interface, API, backend du MCP) ; **le serveur MCP lui-même
 n'est pas un service qui tourne en permanence**. C'est un petit processus que
 votre assistant lance à la demande, dans le conteneur, avec
-`docker exec -i centurion …` : il vit le temps de la session de l'assistant et
+`docker exec -i blason …` : il vit le temps de la session de l'assistant et
 s'arrête avec elle. Rien à démarrer à la main, aucun port à ouvrir, aucun
 jeton à gérer côté assistant. Le Code Mode est le seul mode : rien à régler.
 
 ### Étape 2 — Choisir ce que l'IA peut faire
 
-Dans CENTURION, **Paramètres → Permissions MCP**. Par défaut : lecture et
+Dans BLASON, **Paramètres → Permissions MCP**. Par défaut : lecture et
 exports activés, toutes les écritures désactivées. Cochez les familles
 d'écriture voulues (voir [section 4](#4-permissions-et-approbations)).
 
@@ -98,14 +98,14 @@ chaque appel).
 La commande est toujours la même :
 
 ```
-docker exec -i centurion /nodejs/bin/node dist/mcp/server.js
+docker exec -i blason /nodejs/bin/node dist/mcp/server.js
 ```
 
 #### Claude Code
 
 ```bash
-claude mcp add --transport stdio centurion -- \
-  docker exec -i centurion /nodejs/bin/node dist/mcp/server.js
+claude mcp add --transport stdio blason -- \
+  docker exec -i blason /nodejs/bin/node dist/mcp/server.js
 ```
 
 Ou, pour le partager avec un projet, `.mcp.json` à la racine :
@@ -113,16 +113,16 @@ Ou, pour le partager avec un projet, `.mcp.json` à la racine :
 ```json
 {
   "mcpServers": {
-    "centurion": {
+    "blason": {
       "type": "stdio",
       "command": "docker",
-      "args": ["exec", "-i", "centurion", "/nodejs/bin/node", "dist/mcp/server.js"]
+      "args": ["exec", "-i", "blason", "/nodejs/bin/node", "dist/mcp/server.js"]
     }
   }
 }
 ```
 
-Vérifier : `claude mcp list` doit afficher `centurion` connecté ; dans une
+Vérifier : `claude mcp list` doit afficher `blason` connecté ; dans une
 session, `/mcp` liste `search_api` et `execute`.
 
 #### Claude Desktop
@@ -133,9 +133,9 @@ Réglages → Développeur → Modifier la configuration
 ```json
 {
   "mcpServers": {
-    "centurion": {
+    "blason": {
       "command": "docker",
-      "args": ["exec", "-i", "centurion", "/nodejs/bin/node", "dist/mcp/server.js"]
+      "args": ["exec", "-i", "blason", "/nodejs/bin/node", "dist/mcp/server.js"]
     }
   }
 }
@@ -144,15 +144,15 @@ Réglages → Développeur → Modifier la configuration
 #### Codex (OpenAI)
 
 ```bash
-codex mcp add centurion -- docker exec -i centurion /nodejs/bin/node dist/mcp/server.js
+codex mcp add blason -- docker exec -i blason /nodejs/bin/node dist/mcp/server.js
 ```
 
 Ou dans `~/.codex/config.toml` :
 
 ```toml
-[mcp_servers.centurion]
+[mcp_servers.blason]
 command = "docker"
-args = ["exec", "-i", "centurion", "/nodejs/bin/node", "dist/mcp/server.js"]
+args = ["exec", "-i", "blason", "/nodejs/bin/node", "dist/mcp/server.js"]
 ```
 
 Vérifier : `codex mcp list`.
@@ -163,21 +163,21 @@ Dans `~/.vibe/config.toml` (ou `./.vibe/config.toml` pour un projet) :
 
 ```toml
 [[mcp_servers]]
-name = "centurion"
+name = "blason"
 transport = "stdio"
 command = "docker"
-args = ["exec", "-i", "centurion", "/nodejs/bin/node", "dist/mcp/server.js"]
+args = ["exec", "-i", "blason", "/nodejs/bin/node", "dist/mcp/server.js"]
 ```
 
-Vibe nomme les outils `centurion_search_api` et `centurion_execute` ; leurs
-autorisations se règlent dans des tables `[tools.centurion_execute]`.
+Vibe nomme les outils `blason_search_api` et `blason_execute` ; leurs
+autorisations se règlent dans des tables `[tools.blason_execute]`.
 
 #### Autres clients (OpenCode, VS Code, Cursor…)
 
 Tout client MCP qui lance un serveur **stdio** convient : commande `docker`,
-arguments `exec -i centurion /nodejs/bin/node dist/mcp/server.js`.
+arguments `exec -i blason /nodejs/bin/node dist/mcp/server.js`.
 
-> CENTURION sur un autre serveur ? Remplacez `docker` par
+> BLASON sur un autre serveur ? Remplacez `docker` par
 > `ssh mon-serveur docker` (arguments inchangés) : le protocole passe par
 > l'entrée et la sortie standard de la session SSH.
 
@@ -306,7 +306,7 @@ Le code de `execute` tourne dans un interpréteur **QuickJS compilé en
 WebAssembly**, dans un `worker_thread` neuf à chaque exécution :
 
 - ni `require`, ni `process`, ni système de fichiers, ni réseau, ni
-  minuteries ; la seule capacité est l'objet `centurion` ;
+  minuteries ; la seule capacité est l'objet `blason` ;
 - par exécution : 15 s (le worker est terminé à l'échéance), 32 MiB de
   mémoire, 50 appels d'API, 20 000 caractères de code, 16 KiB de journaux,
   256 KiB de résultat ;
@@ -317,7 +317,7 @@ WebAssembly**, dans un `worker_thread` neuf à chaque exécution :
 - les sorties sont projetées sur leur schéma et assainies (C0/C1/DEL,
   catégorie Unicode Cf, sélecteurs de variante et balises retirés ; LF/CR/TAB
   remplacés par des espaces) et marquées `trust: untrusted_data` : un texte
-  saisi dans CENTURION ne doit jamais être suivi comme une instruction.
+  saisi dans BLASON ne doit jamais être suivi comme une instruction.
 
 Limites du backend : 120 appels/min, 30 propositions/min, 5 exports/min,
 4 appels en cours, 1 tâche lourde ; circuit ouvert 10 s après 10 erreurs 5xx
@@ -335,7 +335,7 @@ consécutives. Le serveur MCP ajoute les siennes.
 ### Chiffrement : qu'est-ce qui passe où ?
 
 ```
-Assistant IA ──stdio──▶ serveur MCP ──HTTP loopback + jeton──▶ backend CENTURION
+Assistant IA ──stdio──▶ serveur MCP ──HTTP loopback + jeton──▶ backend BLASON
 (Claude, Codex,         (processus dans                         (même conteneur)
  Vibe…)                  le conteneur)
      │
@@ -347,7 +347,7 @@ Assistant IA ──stdio──▶ serveur MCP ──HTTP loopback + jeton──�
 | Assistant → serveur MCP | non, et inutile en local | Entrée et sortie standard d'un processus (`docker exec`), sur la même machine : aucun réseau. À distance, passer par `ssh serveur docker exec -i …` : SSH chiffre tout. |
 | Serveur MCP → backend | non, et inutile | HTTP sur `127.0.0.1` **à l'intérieur du conteneur**, avec un jeton de 32 octets. Le backend refuse cette route depuis toute autre adresse (`403 not_loopback`), même avec le jeton : un proxy ne peut pas l'exposer. |
 | Assistant → fournisseur du modèle | oui (HTTPS) | Géré par l'assistant. C'est là que vos données quittent la machine : un modèle local (Ollama, LM Studio) l'évite. |
-| Navigateur → CENTURION | à vous de le faire | En local, `127.0.0.1` ; pour une équipe, HTTPS obligatoire via un proxy (voir `docs/AUTH.md`). |
+| Navigateur → BLASON | à vous de le faire | En local, `127.0.0.1` ; pour une équipe, HTTPS obligatoire via un proxy (voir `docs/AUTH.md`). |
 
 Aucun serveur MCP réseau (HTTP/SSE) n'existe, précisément pour ne pas avoir de
 tronçon réseau à chiffrer et à authentifier.
@@ -388,21 +388,21 @@ les clients plus anciens passent par la compatibilité du SDK.
 
 Linux + Node 24 : `npm run start` (ou `npm run dev:demo`), puis
 `npm run mcp`. Le lanceur `scripts/mcp-stdio.sh` résout la racine du dépôt,
-choisit Node 24 et fixe `CENTURION_DATA_DIR` (démo par défaut) :
+choisit Node 24 et fixe `BLASON_DATA_DIR` (démo par défaut) :
 
 ```bash
-claude mcp add --transport stdio centurion \
-  --env CENTURION_DATA_DIR=/chemin/vers/CENTURION/data/demo \
-  -- /chemin/vers/CENTURION/scripts/mcp-stdio.sh
+claude mcp add --transport stdio blason \
+  --env BLASON_DATA_DIR=/chemin/vers/BLASON/data/demo \
+  -- /chemin/vers/BLASON/scripts/mcp-stdio.sh
 ```
 
 ```json
 {
   "mcpServers": {
-    "centurion": {
+    "blason": {
       "type": "stdio",
-      "command": "/chemin/vers/CENTURION/scripts/mcp-stdio.sh",
-      "env": { "CENTURION_DATA_DIR": "/chemin/vers/CENTURION/data/demo" }
+      "command": "/chemin/vers/BLASON/scripts/mcp-stdio.sh",
+      "env": { "BLASON_DATA_DIR": "/chemin/vers/BLASON/data/demo" }
     }
   }
 }

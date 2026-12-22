@@ -3,7 +3,7 @@ import type { PdfcnTheme } from "../../types/pdf-themes";
 import { defaultPrimitives } from "./primitives";
 
 /** DESIGN.md brand tokens, reused by the PDF theme. */
-export const centurionBrand = {
+export const blasonBrand = {
   primary: "#451DC7",
   deep: "#360058",
   accent: "#04F06A",
@@ -15,26 +15,26 @@ export const centurionBrand = {
 } as const;
 
 /**
- * CENTURION PDF theme.
+ * BLASON PDF theme.
  *
  * Mirrors DESIGN.md: Poppins, brand violet `#451DC7`, deep `#360058`, accent
  * `#04F06A`, ink `#111111`, soft surface `#F7F5FC`, border `#E5E0F0`. Titles are
  * light (Poppins 300) as on the web application.
  */
-export const centurionPdfTheme: PdfcnTheme = {
-  name: "centurion",
+export const blasonPdfTheme: PdfcnTheme = {
+  name: "blason",
   primitives: defaultPrimitives,
   colors: {
-    accent: centurionBrand.accent,
-    background: centurionBrand.surface,
-    border: centurionBrand.border,
+    accent: blasonBrand.accent,
+    background: blasonBrand.surface,
+    border: blasonBrand.border,
     destructive: "#B91C1C",
-    foreground: centurionBrand.ink,
-    info: centurionBrand.deep,
-    muted: centurionBrand.surfaceSoft,
-    mutedForeground: centurionBrand.textSecondary,
-    primary: centurionBrand.primary,
-    primaryForeground: centurionBrand.surface,
+    foreground: blasonBrand.ink,
+    info: blasonBrand.deep,
+    muted: blasonBrand.surfaceSoft,
+    mutedForeground: blasonBrand.textSecondary,
+    primary: blasonBrand.primary,
+    primaryForeground: blasonBrand.surface,
     success: "#15803D",
     warning: "#B45309",
   },

@@ -12,9 +12,9 @@ const handles: DatabaseHandle[] = [];
 const dirs: string[] = [];
 
 function fresh(): DatabaseHandle {
-  const dir = mkdtempSync(join(tmpdir(), 'centurion-db-'));
+  const dir = mkdtempSync(join(tmpdir(), 'blason-db-'));
   dirs.push(dir);
-  const handle = openDatabase(join(dir, 'centurion.sqlite'));
+  const handle = openDatabase(join(dir, 'blason.sqlite'));
   handles.push(handle);
   return handle;
 }
@@ -75,9 +75,9 @@ function insertRealization(db: BetterSqlite3.Database, occurrenceId: string): st
 
 describe('migrations and pragmas', () => {
   it('is idempotent and reports schema version 1', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'centurion-db-'));
+    const dir = mkdtempSync(join(tmpdir(), 'blason-db-'));
     dirs.push(dir);
-    const path = join(dir, 'centurion.sqlite');
+    const path = join(dir, 'blason.sqlite');
 
     const first = openDatabase(path);
     expect(first.schemaVersion).toBe(5);

@@ -13,8 +13,8 @@ import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 import { backendInfoPath } from '../../src/server/storage/runtime-files';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 const TOKEN = 'policy-test-token-0123456789abcdef';
 
@@ -36,11 +36,11 @@ afterEach(async () => {
 });
 
 async function makeApp(): Promise<{ app: FastifyInstance; runtime: Runtime; dataDir: string }> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-policy-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-policy-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   const runtime = new Runtime(
     loadConfig({}, { dataDir }),
     fixedClock(CLOCK),
@@ -61,7 +61,7 @@ function uiHeaders(): Record<string, string> {
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
   };
 }
@@ -70,7 +70,7 @@ async function dispatch(app: FastifyInstance, tool: string, args: unknown) {
   return app.inject({
     method: 'POST',
     url: '/internal/mcp/dispatch',
-    headers: { host: HOST, 'content-type': 'application/json', 'x-centurion-mcp-token': TOKEN },
+    headers: { host: HOST, 'content-type': 'application/json', 'x-blason-mcp-token': TOKEN },
     payload: { tool, arguments: args },
   });
 }

@@ -13,7 +13,7 @@ import {
 } from './report-contents';
 import { ReportCover } from './report-cover';
 
-export function CenturionReportDocument({
+export function BlasonReportDocument({
   report,
   tocPages,
 }: {
@@ -21,7 +21,7 @@ export function CenturionReportDocument({
   tocPages: Partial<Record<ReportSectionKey, number>>;
 }) {
   return (
-    <Document title={`Rapport CENTURION — ${report.plan.name}`}>
+    <Document title={`Rapport BLASON — ${report.plan.name}`}>
       <Page>
         <ReportCover report={report} />
         <View break>
@@ -66,7 +66,7 @@ export function ReportPageFooter() {
         noMargin
         style={{ width: '68%' }}
       >
-        CENTURION · Rapport de conformité — Ne constitue pas une opinion d’assurance.
+        BLASON · Rapport de conformité — Ne constitue pas une opinion d’assurance.
       </Text>
       <View style={{ width: '25%' }}>
         <PageNumber

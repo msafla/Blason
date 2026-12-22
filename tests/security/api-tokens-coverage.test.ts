@@ -16,17 +16,17 @@ import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/pat
 
 /**
  * Every route of the API, called the way a script calls it: with a freshly
- * generated API token, no cookie, no Origin and no X-Centurion-Request.
+ * generated API token, no cookie, no Origin and no X-Blason-Request.
  */
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const LDAP_ENV = {
-  CENTURION_AUTH_PROVIDERS: 'ldap',
-  CENTURION_LDAP_URL: 'ldap://directory.test',
-  CENTURION_LDAP_ALLOW_PLAINTEXT: '1',
-  CENTURION_LDAP_USER_BASE_DN: 'ou=people,dc=test',
-  CENTURION_LDAP_ADMIN_GROUPS: 'cn=admins,ou=groups,dc=test',
+  BLASON_AUTH_PROVIDERS: 'ldap',
+  BLASON_LDAP_URL: 'ldap://directory.test',
+  BLASON_LDAP_ALLOW_PLAINTEXT: '1',
+  BLASON_LDAP_USER_BASE_DN: 'ou=people,dc=test',
+  BLASON_LDAP_ADMIN_GROUPS: 'cn=admins,ou=groups,dc=test',
 };
 
 const directory = {
@@ -57,11 +57,11 @@ async function makeApp(): Promise<{
   cookie: string;
   runtime: Runtime;
 }> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-tokens-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-tokens-'));
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
-  const config = loadConfig(LDAP_ENV, { dataDir, webDistDir: '/nonexistent-centurion-web' });
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
+  const config = loadConfig(LDAP_ENV, { dataDir, webDistDir: '/nonexistent-blason-web' });
   const runtime = new Runtime(
     config,
     fixedClock('2028-04-15T10:00:00.000Z'),
@@ -86,7 +86,7 @@ async function makeApp(): Promise<{
   const browser = {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
   };
   const login = await app.inject({
@@ -95,9 +95,9 @@ async function makeApp(): Promise<{
     headers: browser,
     payload: { username: 'alice', password: 'alice-pw' },
   });
-  const session = login.cookies.find((entry) => entry.name === 'centurion_session');
+  const session = login.cookies.find((entry) => entry.name === 'blason_session');
   if (!session) throw new Error(`login failed: ${login.body}`);
-  const cookie = `centurion_session=${session.value}`;
+  const cookie = `blason_session=${session.value}`;
 
   const tokens = {} as Tokens;
   for (const scope of ['read', 'write', 'admin'] as const) {
@@ -175,7 +175,7 @@ function multipart(
   mime: string,
   content: string,
 ): { headers: Record<string, string>; payload: Buffer } {
-  const boundary = '----centuriontoken';
+  const boundary = '----blasontoken';
   return {
     headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
     payload: Buffer.concat([
@@ -423,7 +423,7 @@ describe('API tokens on every route', () => {
       headers: {
         host: HOST,
         origin: ORIGIN,
-        'x-centurion-request': '1',
+        'x-blason-request': '1',
         'content-type': 'application/json',
         cookie,
       },

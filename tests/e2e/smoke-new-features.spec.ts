@@ -22,7 +22,7 @@ async function createControl(
 }
 
 test('smoke nouvelles fonctionnalités', async ({ page }) => {
-  const tmpDir = join(tmpdir(), 'centurion-smoke');
+  const tmpDir = join(tmpdir(), 'blason-smoke');
   mkdirSync(tmpDir, { recursive: true });
   writeFileSync(join(tmpDir, 'piece.pdf'), '%PDF-1.4\n% smoke\n');
 

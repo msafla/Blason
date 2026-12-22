@@ -36,28 +36,28 @@ export function isLoopbackUrl(url: URL): boolean {
 }
 
 /**
- * Parses CENTURION_PUBLIC_URL and refuses unsafe exposures: a non-loopback
+ * Parses BLASON_PUBLIC_URL and refuses unsafe exposures: a non-loopback
  * URL must be HTTPS and must have authentication enabled.
  */
 export function resolvePublicUrl(env: NodeJS.ProcessEnv, auth: AuthConfig): URL {
-  const raw = env.CENTURION_PUBLIC_URL?.trim();
-  if (!raw) return new URL('http://127.0.0.1:4317');
+  const raw = env.BLASON_PUBLIC_URL?.trim();
+  if (!raw) return new URL('http://127.0.0.1:4327');
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new Error(`invalid CENTURION_PUBLIC_URL ${JSON.stringify(raw)}`);
+    throw new Error(`invalid BLASON_PUBLIC_URL ${JSON.stringify(raw)}`);
   }
   if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
-    throw new Error('CENTURION_PUBLIC_URL must be an origin only (scheme, host, optional port)');
+    throw new Error('BLASON_PUBLIC_URL must be an origin only (scheme, host, optional port)');
   }
   if (!isLoopbackUrl(url)) {
     if (url.protocol !== 'https:') {
-      throw new Error('CENTURION_PUBLIC_URL must use https:// when it is not a loopback address');
+      throw new Error('BLASON_PUBLIC_URL must use https:// when it is not a loopback address');
     }
     if (auth.mode === 'none') {
       throw new Error(
-        'refusing to expose CENTURION without authentication: set CENTURION_AUTH_PROVIDERS (ldap, oidc) or use a loopback CENTURION_PUBLIC_URL',
+        'refusing to expose BLASON without authentication: set BLASON_AUTH_PROVIDERS (ldap, oidc) or use a loopback BLASON_PUBLIC_URL',
       );
     }
   }
@@ -65,20 +65,20 @@ export function resolvePublicUrl(env: NodeJS.ProcessEnv, auth: AuthConfig): URL 
 }
 
 export function defaultDataDir(env: NodeJS.ProcessEnv = process.env): string {
-  const override = env.CENTURION_DATA_DIR;
+  const override = env.BLASON_DATA_DIR;
   if (override && override.trim() !== '') return override;
 
   switch (platform()) {
     case 'win32': {
       const localAppData = env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local');
-      return join(localAppData, 'Centurion');
+      return join(localAppData, 'Blason');
     }
     case 'darwin':
-      return join(homedir(), 'Library', 'Application Support', 'Centurion');
+      return join(homedir(), 'Library', 'Application Support', 'Blason');
     default: {
       const xdg = env.XDG_DATA_HOME;
       const base = xdg && xdg.trim() !== '' ? xdg : join(homedir(), '.local', 'share');
-      return join(base, 'centurion');
+      return join(base, 'blason');
     }
   }
 }
@@ -89,14 +89,14 @@ const ACCEPTED_LISTEN_HOSTS = ['127.0.0.1', '0.0.0.0'] as const;
  * Bind address for the HTTP listener. Distinct from `host`, which stays the
  * canonical 127.0.0.1 used for Origin/Host checks: in a container the socket
  * must bind 0.0.0.0 for the published port to be reachable, while the browser
- * still reaches the app via http://127.0.0.1:4317.
+ * still reaches the app via http://127.0.0.1:4327.
  */
 export function resolveListenHost(env: NodeJS.ProcessEnv = process.env): string {
-  const raw = env.CENTURION_LISTEN_HOST;
+  const raw = env.BLASON_LISTEN_HOST;
   if (raw === undefined) return '127.0.0.1';
   if ((ACCEPTED_LISTEN_HOSTS as readonly string[]).includes(raw)) return raw;
   throw new Error(
-    `invalid CENTURION_LISTEN_HOST ${JSON.stringify(raw)}: only ${ACCEPTED_LISTEN_HOSTS.join(' and ')} are accepted`,
+    `invalid BLASON_LISTEN_HOST ${JSON.stringify(raw)}: only ${ACCEPTED_LISTEN_HOSTS.join(' and ')} are accepted`,
   );
 }
 
@@ -105,14 +105,14 @@ export function loadConfig(
   overrides: Partial<Config> = {},
 ): Config {
   const mode: AppMode =
-    env.CENTURION_DEMO === '1'
+    env.BLASON_DEMO === '1'
       ? 'demo'
-      : env.NODE_ENV === 'development' || env.CENTURION_DEV === '1'
+      : env.NODE_ENV === 'development' || env.BLASON_DEV === '1'
         ? 'development'
         : 'production';
 
   const host = '127.0.0.1';
-  const port = 4317;
+  const port = 4327;
   const auth = loadAuthConfig(env);
   const publicUrl = resolvePublicUrl(env, auth);
   const localOrigin = `http://${host}:${port}`;
@@ -138,7 +138,7 @@ export function loadConfig(
     schemaVersion: 4,
     bodyLimitBytes: 64 * 1024,
     publicUrl: canonicalOrigin,
-    trustProxy: env.CENTURION_TRUST_PROXY === '1',
+    trustProxy: env.BLASON_TRUST_PROXY === '1',
     secureCookies: publicUrl.protocol === 'https:',
     auth,
     ...overrides,

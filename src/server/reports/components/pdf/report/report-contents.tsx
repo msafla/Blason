@@ -43,7 +43,7 @@ export function ReportContents({
   return (
     <View style={{ alignSelf: 'center', paddingTop: 132, width: 560 }}>
       <Text variant="xs" color={theme.colors.primary} weight="semibold">
-        RAPPORT CENTURION · EXERCICE {report.plan.year}
+        RAPPORT BLASON · EXERCICE {report.plan.year}
       </Text>
       <Text variant="3xl" weight="medium" color={theme.colors.foreground}>
         Sommaire

@@ -1,4 +1,4 @@
--- CENTURION initial schema (user_version = 1)
+-- BLASON initial schema (user_version = 1)
 -- STRICT tables, FK RESTRICT, append-only audit. Calendar validity is enforced
 -- by the backend; SQLite enforces shape, closed enums and referential integrity.
 
@@ -240,7 +240,7 @@ BEGIN
   END;
 END;
 
--- MCP permissions chosen in the CENTURION UI. Single row, authoritative for
+-- MCP permissions chosen in the BLASON UI. Single row, authoritative for
 -- both the backend dispatch and the stdio adapter exposure.
 CREATE TABLE mcp_policy (
   id                          INTEGER PRIMARY KEY CHECK (id = 1),

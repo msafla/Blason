@@ -17,7 +17,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   // Every mutation (DELETE included, which has no body) must carry the header.
-  if (method !== 'GET') headers['X-Centurion-Request'] = '1';
+  if (method !== 'GET') headers['X-Blason-Request'] = '1';
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const response = await fetch(path, {
     method,
@@ -28,7 +28,7 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   const data = text ? (JSON.parse(text) as unknown) : undefined;
   if (!response.ok) {
     // The session expired or was closed: let the shell show the sign-in page.
-    if (response.status === 401) window.dispatchEvent(new Event('centurion:unauthenticated'));
+    if (response.status === 401) window.dispatchEvent(new Event('blason:unauthenticated'));
     const error = (
       data as { error?: { code?: string; message?: string; fields?: Record<string, string[]> } }
     )?.error;

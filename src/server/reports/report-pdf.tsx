@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { ReportDto } from '../domain/report';
 import { AppError } from '../http/errors';
 import {
-  CenturionReportDocument,
+  BlasonReportDocument,
   ReportPageFooter,
 } from './components/pdf/report/report-document';
 import {
@@ -13,7 +13,7 @@ import {
 } from './components/pdf/report/report-contents';
 import { ReportPageHeader } from './components/pdf/report/report-header';
 import { PdfcnThemeProvider } from './components/pdf/theme-provider';
-import { centurionPdfTheme } from './lib/pdf-themes/centurion';
+import { blasonPdfTheme } from './lib/pdf-themes/blason';
 
 export const PDF_MAX_ROWS = 1_000;
 const PDF_MAX_BYTES = 64 * 1024 * 1024;
@@ -30,20 +30,20 @@ async function renderReport(
   fonts: unknown[],
 ): Promise<Uint8Array> {
   return render(
-    <PdfcnThemeProvider theme={centurionPdfTheme}>
-      <CenturionReportDocument report={report} tocPages={tocPages} />
+    <PdfcnThemeProvider theme={blasonPdfTheme}>
+      <BlasonReportDocument report={report} tocPages={tocPages} />
     </PdfcnThemeProvider>,
     {
       size: 'a4',
       landscape: true,
       fonts,
       header: (
-        <PdfcnThemeProvider theme={centurionPdfTheme}>
+        <PdfcnThemeProvider theme={blasonPdfTheme}>
           <ReportPageHeader report={report} />
         </PdfcnThemeProvider>
       ),
       footer: (
-        <PdfcnThemeProvider theme={centurionPdfTheme}>
+        <PdfcnThemeProvider theme={blasonPdfTheme}>
           <ReportPageFooter />
         </PdfcnThemeProvider>
       ),
@@ -89,7 +89,7 @@ function loadFont(name: string, weight: number): unknown {
 
 /**
  * Renders the report snapshot to a bounded PDF with the local pdfcn components
- * and the CENTURION theme. The DTO is already detached from the database, so no
+ * and the BLASON theme. The DTO is already detached from the database, so no
  * DB read happens during rendering. `takumi-pdf` is imported lazily so CSV-only
  * paths never load the renderer. User data stays React text, never HTML.
  */

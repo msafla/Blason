@@ -218,7 +218,7 @@ export class AuthStore {
     input: { name: string; scope: TokenScope; expiresAt: Date },
     now: Date,
   ): { token: string; record: TokenRecord } {
-    const token = `cent_${randomSecret()}`;
+    const token = `blas_${randomSecret()}`;
     const id = randomUUID();
     this.db
       .prepare(
@@ -270,7 +270,7 @@ export class AuthStore {
 
   /** Returns the token and its owner when the token is valid; records its use. */
   resolveToken(token: string, now: Date): { token: TokenRecord; user: UserRecord } | null {
-    if (!token.startsWith('cent_')) return null;
+    if (!token.startsWith('blas_')) return null;
     const row = this.db
       .prepare(
         'SELECT id, user_id, name, prefix, scope, created_at, expires_at, last_used_at, revoked_at FROM api_tokens WHERE hash = ?',

@@ -27,13 +27,13 @@ let runtime: Runtime;
 const dirs: string[] = [];
 
 beforeAll(async () => {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-mcp-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-mcp-'));
   dirs.push(raw);
   dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   runtime = new Runtime(
-    loadConfig({}, { dataDir, port: 4317 }),
+    loadConfig({}, { dataDir, port: 4327 }),
     fixedClock('2028-04-15T10:00:00.000Z'),
     dataDir,
     new OperationGate(),
@@ -41,20 +41,20 @@ beforeAll(async () => {
     randomUUID(),
   );
   runtime.mcpToken = writeRuntimeFiles(dataDir, {
-    origin: 'http://127.0.0.1:4317',
+    origin: 'http://127.0.0.1:4327',
     epoch: runtime.engineEpoch,
     policy: getMcpPolicy(runtime.db.db),
   });
   app = await buildApp({ config: runtime.config, clock: runtime.clock, runtime });
-  await app.listen({ host: '127.0.0.1', port: 4317 });
+  await app.listen({ host: '127.0.0.1', port: 4327 });
 
   await app.inject({
     method: 'POST',
     url: '/api/plans',
     headers: {
-      host: '127.0.0.1:4317',
-      origin: 'http://127.0.0.1:4317',
-      'x-centurion-request': '1',
+      host: '127.0.0.1:4327',
+      origin: 'http://127.0.0.1:4327',
+      'x-blason-request': '1',
       'content-type': 'application/json',
     },
     payload: { year: 2028, name: 'Plan annuel 2028', perimeter: '' },
@@ -75,11 +75,11 @@ async function connect(
   const transport = new StdioClientTransport({
     command: tsxBin,
     args: [serverPath],
-    env: { ...process.env, CENTURION_DATA_DIR: dir, ...extraEnv },
+    env: { ...process.env, BLASON_DATA_DIR: dir, ...extraEnv },
     stderr: 'pipe',
   });
   const client = new Client(
-    { name: `centurion-${mode}`, version: '1.0.0' },
+    { name: `blason-${mode}`, version: '1.0.0' },
     mode === 'modern' ? { versionNegotiation: { mode: 'auto' } } : undefined,
   );
   await client.connect(transport);
@@ -109,14 +109,14 @@ describe('MCP stdio read-only', () => {
 
       const body = await execute(
         client,
-        `const plans = await centurion.list_plans({});
-         const trends = await centurion.get_trends({});
-         const clauses = await centurion.list_clauses({});
+        `const plans = await blason.list_plans({});
+         const trends = await blason.get_trends({});
+         const clauses = await blason.list_clauses({});
          return { plans: plans.total, trends: Array.isArray(trends), clauses: Array.isArray(clauses) };`,
       );
       expect(body).toMatchObject({
         status: 'ok',
-        data_origin: 'centurion_data',
+        data_origin: 'blason_data',
         trust: 'untrusted_data',
         data: { plans: 1, trends: true, clauses: true },
       });
@@ -125,19 +125,19 @@ describe('MCP stdio read-only', () => {
   }, 60_000);
 
   it('returns a typed error when the backend is absent, without polluting stdout', async () => {
-    const emptyDir = mkdtempSync(join(tmpdir(), 'centurion-mcp-empty-'));
+    const emptyDir = mkdtempSync(join(tmpdir(), 'blason-mcp-empty-'));
     dirs.push(emptyDir);
     const client = await connect('modern', emptyDir);
     const body = await execute(
       client,
-      'try { await centurion.list_plans({}); return "no error"; } catch (e) { return e.message; }',
+      'try { await blason.list_plans({}); return "no error"; } catch (e) { return e.message; }',
     );
     expect(body.data).toBe('backend_unavailable');
     await client.close();
   }, 60_000);
 
   it('refuses the removed one-tool-per-operation mode', async () => {
-    await expect(connect('modern', dataDir, { CENTURION_MCP_MODE: 'tools' })).rejects.toThrow();
+    await expect(connect('modern', dataDir, { BLASON_MCP_MODE: 'tools' })).rejects.toThrow();
   }, 60_000);
 });
 
@@ -173,8 +173,8 @@ describe('MCP stdio Code Mode', () => {
       await client.callTool({
         name: 'execute',
         arguments: {
-          code: `const plans = await centurion.list_plans({});
-                 const plan = await centurion.get_plan({ plan_id: plans.items[0].id });
+          code: `const plans = await blason.list_plans({});
+                 const plan = await blason.get_plan({ plan_id: plans.items[0].id });
                  console.log('total', plans.total);
                  return { name: plan.name, year: plan.year };`,
         },
@@ -192,7 +192,7 @@ describe('MCP stdio Code Mode', () => {
       await client.callTool({
         name: 'execute',
         arguments: {
-          code: `try { await centurion.get_plan({ plan_id: 'nope', extra: 1 }); } catch (e) { return e.message; }`,
+          code: `try { await blason.get_plan({ plan_id: 'nope', extra: 1 }); } catch (e) { return e.message; }`,
         },
       }),
     );
@@ -201,7 +201,7 @@ describe('MCP stdio Code Mode', () => {
     const noWrite = textOf(
       await client.callTool({
         name: 'execute',
-        arguments: { code: 'return typeof centurion.create_control;' },
+        arguments: { code: 'return typeof blason.create_control;' },
       }),
     );
     expect(noWrite.data).toBe('undefined');
@@ -222,7 +222,7 @@ describe('MCP stdio Code Mode', () => {
 describe('MCP stdio write operations', () => {
   it('offers write operations only when the policy enables them and enforces strict inputs', async () => {
     const readOnly = await connect('modern', dataDir);
-    expect(await execute(readOnly, 'return typeof centurion.create_control;')).toMatchObject({
+    expect(await execute(readOnly, 'return typeof blason.create_control;')).toMatchObject({
       data: 'undefined',
     });
     await readOnly.close();
@@ -234,7 +234,7 @@ describe('MCP stdio write operations', () => {
       )
       .run();
     writeBackendInfo(dataDir, {
-      origin: 'http://127.0.0.1:4317',
+      origin: 'http://127.0.0.1:4327',
       epoch: runtime.engineEpoch,
       policy: getMcpPolicy(runtime.db.db),
     });
@@ -247,15 +247,15 @@ describe('MCP stdio write operations', () => {
     const input = JSON.stringify(controlInput);
     const body = await execute(
       client,
-      `const plan = (await centurion.list_plans({})).items[0];
-       const proposal = await centurion.create_control({ plan_id: plan.id, input: ${input} });
+      `const plan = (await blason.list_plans({})).items[0];
+       const proposal = await blason.create_control({ plan_id: plan.id, input: ${input} });
        const refusals = [];
        for (const bad of [
          { plan_id: plan.id, input: {} },
          { plan_id: plan.id, input: { ...${input}, extra: 1 } },
          { plan_id: plan.id, input: ${input}, confirm: true },
        ]) {
-         try { await centurion.create_control(bad); refusals.push('accepted'); }
+         try { await blason.create_control(bad); refusals.push('accepted'); }
          catch (e) { refusals.push(e.message); }
        }
        return { status: proposal.status, state: proposal.data.state, refusals };`,
@@ -276,21 +276,21 @@ describe('MCP stdio write operations', () => {
 
 describe('MCP transport and token boundary', () => {
   it('refuses a missing or wrong token and exposes no HTTP MCP endpoint', async () => {
-    const noToken = await fetch('http://127.0.0.1:4317/internal/mcp/dispatch', {
+    const noToken = await fetch('http://127.0.0.1:4327/internal/mcp/dispatch', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ tool: 'list_plans', arguments: {} }),
     });
     expect(noToken.status).toBe(403);
 
-    const wrongToken = await fetch('http://127.0.0.1:4317/internal/mcp/dispatch', {
+    const wrongToken = await fetch('http://127.0.0.1:4327/internal/mcp/dispatch', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-centurion-mcp-token': 'wrong' },
+      headers: { 'content-type': 'application/json', 'x-blason-mcp-token': 'wrong' },
       body: JSON.stringify({ tool: 'list_plans', arguments: {} }),
     });
     expect(wrongToken.status).toBe(403);
 
-    const sse = await fetch('http://127.0.0.1:4317/sse');
+    const sse = await fetch('http://127.0.0.1:4327/sse');
     expect(sse.status).toBe(404);
   });
 
@@ -299,8 +299,8 @@ describe('MCP transport and token boundary', () => {
       method: 'POST',
       url: '/api/plans',
       headers: {
-        host: '127.0.0.1:4317',
-        'x-centurion-source': 'mcp',
+        host: '127.0.0.1:4327',
+        'x-blason-source': 'mcp',
         'content-type': 'application/json',
       },
       payload: { year: 2030, name: 'Plan annuel 2030', perimeter: '' },

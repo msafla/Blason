@@ -2,15 +2,15 @@
 // banner, API tokens). A local mock OpenID provider stands in for Google.
 //
 // Start the server first, in demo mode with authentication, for example:
-//   CENTURION_DEMO=1 CENTURION_DATA_DIR=$PWD/data/demo \
-//   CENTURION_AUTH_PROVIDERS=ldap,oidc \
-//   CENTURION_LDAP_URL=ldaps://ldap.example.org \
-//   CENTURION_LDAP_USER_BASE_DN=ou=people,dc=example,dc=org \
-//   CENTURION_LDAP_ADMIN_GROUPS=cn=centurion-admins,ou=groups,dc=example,dc=org \
-//   CENTURION_OIDC_ISSUER=http://localhost:9400 CENTURION_OIDC_ALLOW_INSECURE_ISSUER=1 \
-//   CENTURION_OIDC_LABEL=Google CENTURION_OIDC_CLIENT_ID=centurion CENTURION_OIDC_CLIENT_SECRET=x \
-//   CENTURION_OIDC_ADMIN_EMAILS=camille.bernard@example.org \
-//   CENTURION_OIDC_VIEWER_EMAILS=leo.martin@example.org \
+//   BLASON_DEMO=1 BLASON_DATA_DIR=$PWD/data/demo \
+//   BLASON_AUTH_PROVIDERS=ldap,oidc \
+//   BLASON_LDAP_URL=ldaps://ldap.example.org \
+//   BLASON_LDAP_USER_BASE_DN=ou=people,dc=example,dc=org \
+//   BLASON_LDAP_ADMIN_GROUPS=cn=blason-admins,ou=groups,dc=example,dc=org \
+//   BLASON_OIDC_ISSUER=http://localhost:9400 BLASON_OIDC_ALLOW_INSECURE_ISSUER=1 \
+//   BLASON_OIDC_LABEL=Google BLASON_OIDC_CLIENT_ID=blason BLASON_OIDC_CLIENT_SECRET=x \
+//   BLASON_OIDC_ADMIN_EMAILS=camille.bernard@example.org \
+//   BLASON_OIDC_VIEWER_EMAILS=leo.martin@example.org \
 //   node dist/server/index.js
 // then: CAPTURE_DIR=docs/auth node scripts/capture-auth-screenshots.mjs
 import { mkdirSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { OAuth2Server } from 'oauth2-mock-server';
 
 const outDir = process.env.CAPTURE_DIR ?? 'docs/auth';
 const deviceScaleFactor = Number(process.env.SCALE ?? 1);
-const base = 'http://127.0.0.1:4317';
+const base = 'http://127.0.0.1:4327';
 mkdirSync(outDir, { recursive: true });
 
 let person = { email: 'camille.bernard@example.org', name: 'Camille Bernard' };
@@ -60,7 +60,7 @@ await page.getByRole('heading', { name: "Jetons d'API" }).evaluate((el) =>
 // Never publish a token, even a throwaway one: blur the secret and its prefix.
 await page.evaluate(() => {
   for (const code of document.querySelectorAll('code')) {
-    if (code.textContent?.startsWith('cent_')) code.style.filter = 'blur(6px)';
+    if (code.textContent?.startsWith('blas_')) code.style.filter = 'blur(6px)';
   }
 });
 await save('jetons-api');

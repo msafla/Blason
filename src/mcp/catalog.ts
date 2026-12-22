@@ -429,7 +429,7 @@ const WRITE_DESCRIPTIONS: Record<WriteTool, string> = {
 const WRITE_DEFS: ToolDef[] = (Object.keys(WRITE_DESCRIPTIONS) as WriteTool[]).map((name) =>
   proposal(
     name,
-    `${WRITE_DESCRIPTIONS[name]} Returns a proposal: nothing changes until a person approves it in the CENTURION UI. Pass { proposal_id } alone to consult a proposal of this operation.`,
+    `${WRITE_DESCRIPTIONS[name]} Returns a proposal: nothing changes until a person approves it in the BLASON UI. Pass { proposal_id } alone to consult a proposal of this operation.`,
     z.union([ProposalConsultInput, WRITE_ARGUMENTS[name]]),
   ),
 );

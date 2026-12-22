@@ -2,7 +2,7 @@ type BrandMarkProps = {
   className?: string;
 };
 
-// Géométrie identique à docs/brand/centurion-mark.svg : 12 barres (les 12 mois),
+// Géométrie identique à docs/brand/blason-mark.svg : 12 barres (les 12 mois),
 // pleines quand réalisées, en contour quand à venir, sur la ligne de base du cimier.
 const BARS: { x: number; y: number; h: number; done: boolean }[] = [
   { x: 7, y: 33, h: 10, done: true },

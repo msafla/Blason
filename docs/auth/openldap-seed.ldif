@@ -29,12 +29,12 @@ cn: Bob Sans Groupe
 sn: Groupe
 userPassword: bob-secret
 
-dn: cn=centurion-admins,ou=groups,dc=example,dc=org
+dn: cn=blason-admins,ou=groups,dc=example,dc=org
 objectClass: groupOfNames
-cn: centurion-admins
+cn: blason-admins
 member: uid=alice,ou=people,dc=example,dc=org
 
-dn: cn=centurion-viewers,ou=groups,dc=example,dc=org
+dn: cn=blason-viewers,ou=groups,dc=example,dc=org
 objectClass: groupOfNames
-cn: centurion-viewers
+cn: blason-viewers
 member: uid=vic,ou=people,dc=example,dc=org

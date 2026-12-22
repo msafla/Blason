@@ -14,8 +14,8 @@ import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const apps: FastifyInstance[] = [];
@@ -36,13 +36,13 @@ afterEach(async () => {
 });
 
 async function makeApp(demo = false): Promise<{ app: FastifyInstance; runtime: Runtime }> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-export-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-export-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   const runtime = new Runtime(
-    loadConfig(demo ? { CENTURION_DEMO: '1' } : {}, { dataDir }),
+    loadConfig(demo ? { BLASON_DEMO: '1' } : {}, { dataDir }),
     fixedClock(CLOCK),
     dataDir,
     new OperationGate(),
@@ -60,7 +60,7 @@ function headers(): Record<string, string> {
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
   };
 }
@@ -241,9 +241,9 @@ describe('PDF export', () => {
     expect(pageTexts[1]).toContain('Détails des réalisations');
     const contentsItems = pageItems[1] ?? [];
     const contentsTitle = contentsItems.find((item) => item.str === 'Sommaire');
-    const pageHeader = contentsItems.find((item) => item.str === 'CENTURION · Plan annuel 2028');
+    const pageHeader = contentsItems.find((item) => item.str === 'BLASON · Plan annuel 2028');
     const footerLegal = contentsItems.find((item) =>
-      item.str.startsWith('CENTURION · Rapport de conformité'),
+      item.str.startsWith('BLASON · Rapport de conformité'),
     );
     const footerPage = contentsItems.find((item) => item.str.includes('Page2 /'));
     expect(contentsTitle?.x).toBeGreaterThan(100);
@@ -254,7 +254,7 @@ describe('PDF export', () => {
     expect(footerLegal?.y).toBe(footerPage?.y);
     const dataPageIndex = pageTexts.findIndex((page) => page.includes('01 — Synthèse du plan'));
     const dataItems = pageItems[dataPageIndex] ?? [];
-    const dataHeader = dataItems.find((item) => item.str === 'CENTURION · Plan annuel 2028');
+    const dataHeader = dataItems.find((item) => item.str === 'BLASON · Plan annuel 2028');
     const dataTitle = dataItems.find((item) => item.str === '— Synthèse du plan');
     const realizationRate = dataItems.find((item) => item.str === '3,3 %');
     const tablePageIndex = pageItems.findIndex((items) =>

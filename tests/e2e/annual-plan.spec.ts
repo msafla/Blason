@@ -1,15 +1,15 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-const BASE = 'http://127.0.0.1:4317';
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const BASE = 'http://127.0.0.1:4327';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const PLAN_YEAR = 2033;
 
 function mutationHeaders(): Record<string, string> {
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
   };
 }

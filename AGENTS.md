@@ -1,14 +1,14 @@
-# AGENTS.md — travailler sur CENTURION avec un agent de code
+# AGENTS.md — travailler sur BLASON avec un agent de code
 
 Ce fichier s'adresse aux agents de code (Claude Code, Codex, Mistral Vibe,
-Cursor…) et aux personnes qui adaptent CENTURION à leur contexte. Il dit où
+Cursor…) et aux personnes qui adaptent BLASON à leur contexte. Il dit où
 sont les choses, comment vérifier un changement, et quelles règles ne doivent
 jamais être cassées. La documentation utilisateur est dans `docs/` ; ce
 fichier ne la remplace pas.
 
 ## En bref
 
-CENTURION suit un plan annuel de contrôles cyber et IT : plans, contrôles,
+BLASON suit un plan annuel de contrôles cyber et IT : plans, contrôles,
 occurrences générées par un planning, réalisations (FAIT, conformité, preuve),
 justificatifs, clauses, référentiels, synthèse, tendances, exports CSV/PDF,
 sauvegardes. Il est auto-hébergé (Docker), mono-utilisateur par défaut, avec
@@ -93,7 +93,7 @@ passent. Si `data/<dir>.lock` reste après un arrêt brutal, le supprimer
    seule l'approbation dans l'interface l'applique. Ne jamais exposer par MCP :
    approbation, permissions MCP, comptes, jetons, sauvegardes, restauration.
 5. **Sécurité HTTP.** Les écritures navigateur exigent `Origin` correct et
-   `X-Centurion-Request: 1` ; l'hôte est vérifié ; en mode équipe, rôle minimal
+   `X-Blason-Request: 1` ; l'hôte est vérifié ; en mode équipe, rôle minimal
    par route dans `src/server/auth/plugin.ts` (`requiredRole`). Ne pas
    affaiblir ces gardes pour faire passer un test.
 6. **Schéma de base** : une migration `NNN_nom.sql` par changement, jamais de
@@ -136,7 +136,7 @@ passent. Si `data/<dir>.lock` reste après un arrêt brutal, le supprimer
   l'adaptateur et la liste du backend restent identiques et que chaque
   écriture passe par une proposition : l'étendre.
 
-### Adapter CENTURION à son organisation
+### Adapter BLASON à son organisation
 
 - **Référentiels** : catalogue ouvert ; un slug inconnu (`nis2`,
   `politique_interne`…) est créé à l'import ou à la création d'un contrôle.

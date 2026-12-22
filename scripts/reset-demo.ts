@@ -10,7 +10,7 @@ if (!process.argv.includes('--confirm')) {
 }
 
 const demoRoot = resolve('data/demo');
-const target = resolve(process.env.CENTURION_DATA_DIR ?? demoRoot);
+const target = resolve(process.env.BLASON_DATA_DIR ?? demoRoot);
 if (target !== demoRoot && !target.startsWith(demoRoot + sep)) {
   process.stderr.write('Refusing to reset a target outside data/demo.\n');
   process.exit(1);

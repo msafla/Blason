@@ -134,7 +134,7 @@ export function ControlDetail() {
         `/api/v1/plans/${plan.id}/occurrences/${occurrenceId}/evidence`,
         {
           method: 'POST',
-          headers: { 'X-Centurion-Request': '1' },
+          headers: { 'X-Blason-Request': '1' },
           body: formData,
         },
       );

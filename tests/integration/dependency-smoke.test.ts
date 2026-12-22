@@ -13,7 +13,7 @@ const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, i
 
 const tempDirs: string[] = [];
 const makeTemp = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'centurion-t0-'));
+  const dir = mkdtempSync(join(tmpdir(), 'blason-t0-'));
   tempDirs.push(dir);
   return dir;
 };

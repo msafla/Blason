@@ -53,7 +53,7 @@ port.on('message', (message: Reply) => {
     deferred.resolve(handle);
     handle.dispose();
   } else {
-    const handle = vm.newError({ name: 'CenturionError', message: message.error });
+    const handle = vm.newError({ name: 'BlasonError', message: message.error });
     deferred.reject(handle);
     handle.dispose();
   }
@@ -90,7 +90,7 @@ const prelude = `
   for (const name of ${JSON.stringify(job.toolNames)}) {
     __api[name] = (input = {}) => __call(name, JSON.stringify(input)).then((text) => JSON.parse(text));
   }
-  globalThis.centurion = Object.freeze(__api);
+  globalThis.blason = Object.freeze(__api);
 `;
 
 function describe(handle: QuickJSHandle): string {

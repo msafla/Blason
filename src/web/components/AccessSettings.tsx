@@ -70,7 +70,7 @@ export function AccessSettings() {
         <h2 className="text-lg font-medium">Accès API</h2>
         <p className="text-sm text-[var(--color-text-secondary)]">
           Mode local sans connexion : l'API répond sur 127.0.0.1 avec les en-têtes{' '}
-          <code>Origin</code> et <code>X-Centurion-Request: 1</code>. Les jetons d'API et les rôles
+          <code>Origin</code> et <code>X-Blason-Request: 1</code>. Les jetons d'API et les rôles
           s'activent avec l'authentification (LDAP ou OIDC), voir <code>docs/AUTH.md</code>.
         </p>
       </div>

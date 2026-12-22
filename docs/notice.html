@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#451dc7" />
-<title>CENTURION — Notice d'utilisation</title>
+<title>BLASON — Notice d'utilisation</title>
 <style>
   @font-face { font-family: Poppins; src: url("../public/fonts/Poppins-Light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
   @font-face { font-family: Poppins; src: url("../public/fonts/Poppins-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -124,7 +124,7 @@
 
 <header>
   <div class="bar">
-    <a class="brand" href="#top"><img src="brand/centurion-logo.svg" alt="CENTURION" /></a>
+    <a class="brand" href="#top"><img src="brand/blason-logo.svg" alt="BLASON" /></a>
     <nav aria-label="Sections de la notice">
       <a href="#install">Installation</a>
       <a href="#ecrans">Écrans</a>
@@ -141,11 +141,11 @@
 <main id="top">
 
   <div class="hero">
-    <img class="hero-logo" src="brand/centurion-logo.svg" alt="CENTURION" />
+    <img class="hero-logo" src="brand/blason-logo.svg" alt="BLASON" />
     <p class="eyebrow">Notice d'utilisation · version 1.1</p>
     <h1>Notice d'utilisation — suivi local d'un plan annuel de contrôles <strong>cyber &amp; IT</strong>.</h1>
     <p class="lead">
-      CENTURION est une application <strong>locale</strong>, mono-utilisateur par défaut (connexion LDAP ou Google activable pour une équipe) : occurrences récurrentes,
+      BLASON est une application <strong>locale</strong>, mono-utilisateur par défaut (connexion LDAP ou Google activable pour une équipe) : occurrences récurrentes,
       réalisations auditées, justificatifs, tendances multi-années, exports, sauvegardes — et un serveur
       MCP pour travailler sur vos données depuis un assistant IA. Aucune donnée ne quitte la machine,
       sauf via le serveur MCP.
@@ -165,12 +165,12 @@
     <h2><span class="num">1</span>Installation et lancement</h2>
     <p class="lead"><strong>Plateforme supportée : Linux, via Docker</strong> (image distroless, non-root, système de fichiers
     en lecture seule). Windows et macOS ne sont pas supportés nativement. Aucun accès réseau requis au runtime.</p>
-    <pre><code>curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+    <pre><code>curl -fsSLO https://github.com/msafla/blason/releases/latest/download/compose.yaml
 docker compose up -d</code></pre>
-    <p>Ouvrez <code>http://127.0.0.1:4317</code>. Le port n'est publié que sur <code>127.0.0.1</code> de l'hôte et un seul
-    processus possède les données (verrou d'instance). Les données vivent dans le volume Docker <code>centurion-data</code>
-    monté sur <code>/data</code> (<code>CENTURION_DATA_DIR=/data/app</code> dans l'image).</p>
-    <p>Le <code>compose.yaml</code> d'une release fixe l'image par son empreinte (<code>ghcr.io/msafla/centurion:x.y.z@sha256:…</code>,
+    <p>Ouvrez <code>http://127.0.0.1:4327</code>. Le port n'est publié que sur <code>127.0.0.1</code> de l'hôte et un seul
+    processus possède les données (verrou d'instance). Les données vivent dans le volume Docker <code>blason-data</code>
+    monté sur <code>/data</code> (<code>BLASON_DATA_DIR=/data/app</code> dans l'image).</p>
+    <p>Le <code>compose.yaml</code> d'une release fixe l'image par son empreinte (<code>ghcr.io/msafla/blason:x.y.z@sha256:…</code>,
     amd64 et arm64). L'image est signée : les notes de chaque release donnent la commande <code>cosign verify</code> (cosign 3 ou plus récent).
     Pour servir une équipe en HTTPS avec connexion, voir <a href="#equipe">Travailler en équipe</a>.</p>
     <h3>Démo reproductible (développement, Linux + Node 24 LTS)</h3>
@@ -295,9 +295,9 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
 
   <section id="equipe">
     <h2><span class="num">4</span>Travailler en équipe : connexion, rôles, jetons</h2>
-    <p class="lead">Par défaut, CENTURION s'utilise seul, sans connexion. Pour une équipe, l'administrateur active l'annuaire
+    <p class="lead">Par défaut, BLASON s'utilise seul, sans connexion. Pour une équipe, l'administrateur active l'annuaire
     <strong>LDAP</strong> (OpenLDAP, Active Directory), la connexion <strong>Google</strong> (ou un autre fournisseur OpenID Connect),
-    ou les deux, et publie CENTURION en HTTPS. Tutoriel pas à pas : <code>docs/AUTH.md</code>.</p>
+    ou les deux, et publie BLASON en HTTPS. Tutoriel pas à pas : <code>docs/AUTH.md</code>.</p>
     <figure>
       <img src="auth/connexion.png" alt="Page de connexion avec annuaire LDAP et bouton Google" />
       <figcaption><span class="tag">Connexion</span><span>Identifiant et mot de passe de l'annuaire, ou compte Google.</span></figcaption>
@@ -339,16 +339,16 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
     </ol>
     <pre><code>{
   "mcpServers": {
-    "centurion": {
+    "blason": {
       "type": "stdio",
       "command": "docker",
-      "args": ["exec", "-i", "centurion", "/nodejs/bin/node", "dist/mcp/server.js"]
+      "args": ["exec", "-i", "blason", "/nodejs/bin/node", "dist/mcp/server.js"]
     }
   }
 }</code></pre>
     <p>En développement (hors Docker, Linux + Node 24), le lanceur <code>scripts/mcp-stdio.sh</code> reste disponible (voir <code>docs/MCP.md</code>).</p>
     <p><code>docker compose up -d</code> démarre l'application ; le serveur MCP, lui, est lancé <strong>à la demande</strong>
-    par votre assistant (<code>docker exec -i centurion …</code>) et s'arrête avec sa session. Rien d'autre à démarrer.</p>
+    par votre assistant (<code>docker exec -i blason …</code>) et s'arrête avec sa session. Rien d'autre à démarrer.</p>
     <p>Le serveur fonctionne en <strong>Code Mode</strong>, par défaut et sans alternative : l'assistant reçoit deux outils, <code>search_api</code>
     (les opérations, décrites en TypeScript) et <code>execute</code> (un script isolé qui enchaîne les appels). Les
     <strong>28 opérations</strong> couvrent les lectures, les exports CSV et PDF, et les écritures (plans, contrôles,
@@ -364,7 +364,7 @@ npm run demo:reset -- --confirm  # retour à l'état déterministe (data/demo un
   <section id="securite">
     <h2><span class="num">6</span>Sécurité et limites</h2>
     <ul class="tight">
-      <li>Par défaut, mono-utilisateur sans connexion : l'app protège les requêtes du navigateur (Origin, en-tête <code>X-Centurion-Request</code>, contrôle d'hôte), pas les autres processus du même poste. Écoute sur <code>127.0.0.1</code> ; verrou d'instance exclusif sur les données.</li>
+      <li>Par défaut, mono-utilisateur sans connexion : l'app protège les requêtes du navigateur (Origin, en-tête <code>X-Blason-Request</code>, contrôle d'hôte), pas les autres processus du même poste. Écoute sur <code>127.0.0.1</code> ; verrou d'instance exclusif sur les données.</li>
       <li>En équipe : HTTPS et connexion obligatoires (le serveur refuse de démarrer sinon), rôles appliqués côté serveur, sessions et jetons stockés hachés.</li>
       <li>Pas de notion automatique de retard/SLA, pas de chiffrement applicatif, pas d'inviolabilité de l'audit.</li>
       <li>Justificatifs bornés et typés, non scannés par antivirus.</li>
@@ -387,7 +387,7 @@ npm run capture:auth # régénère docs/auth/*.png (mode d'emploi en tête du sc
 
 <footer>
   <div class="inner">
-    <span class="brand"><img src="brand/centurion-logo-dark.svg" alt="CENTURION" /></span>
+    <span class="brand"><img src="brand/blason-logo-dark.svg" alt="BLASON" /></span>
     <span>Notice d'utilisation — captures réelles sur le jeu de démo (plan 2028, horloge fixe).</span>
     <span>Code MIT · Police Poppins (SIL OFL 1.1)</span>
   </div>

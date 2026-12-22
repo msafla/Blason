@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-const BACKEND = 'http://127.0.0.1:4317';
+const BACKEND = 'http://127.0.0.1:4327';
 
 export default defineConfig({
   root: '.',

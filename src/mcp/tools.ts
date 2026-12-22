@@ -10,7 +10,7 @@ export function envelope(
 ) {
   const body = {
     status,
-    data_origin: 'centurion_data',
+    data_origin: 'blason_data',
     trust: 'untrusted_data',
     data,
     ...(sanitizedFields.length > 0 ? { sanitized_fields: sanitizedFields } : {}),

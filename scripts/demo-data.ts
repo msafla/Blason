@@ -10,7 +10,7 @@ export const DEMO_YEAR = 2028;
 
 /** Stable UUID derived from a key so two resets produce the same identifiers. */
 export function demoUuid(key: string): string {
-  const hex = createHash('sha1').update(`centurion-demo:${key}`).digest('hex');
+  const hex = createHash('sha1').update(`blason-demo:${key}`).digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
@@ -107,7 +107,7 @@ const CONTROLS: DemoControl[] = [
     method: 'Script de vérification',
     expected_evidence: 'Rapport du script',
     automated: true,
-    url: 'https://github.com/centurion-demo/patch-check',
+    url: 'https://github.com/blason-demo/patch-check',
     schedule: { kind: 'annual', anchorDate: '2028-03-31' },
     completed: [
       { date: '2028-03-31', fait: true, conformite: 'conforme', comment: 'Tous les correctifs appliqués.', evidence: 'patch-2028' },
@@ -151,7 +151,7 @@ const CONTROLS: DemoControl[] = [
 ];
 
 export function seedDemo(dataDir: string): void {
-  const handle = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const handle = openDatabase(join(dataDir, 'blason.sqlite'));
   try {
     const now = DEMO_CLOCK;
     const planId = demoUuid('plan');

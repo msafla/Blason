@@ -7,9 +7,9 @@ const TIMEOUT_MS = 3000;
 const req = get(
   {
     host: '127.0.0.1',
-    port: 4317,
+    port: 4327,
     path: '/health',
-    headers: { Host: '127.0.0.1:4317' },
+    headers: { Host: '127.0.0.1:4327' },
     timeout: TIMEOUT_MS,
   },
   (res) => {

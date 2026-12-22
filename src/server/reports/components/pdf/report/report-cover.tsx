@@ -30,7 +30,7 @@ export function ReportCover({ report }: { report: ReportDto }) {
     >
       <View style={{ alignItems: 'center', display: 'flex', flexDirection: 'row' }}>
         <Text variant="lg" weight="semibold" color={theme.colors.primaryForeground} noMargin>
-          CENTURION
+          BLASON
         </Text>
         <View
           style={{

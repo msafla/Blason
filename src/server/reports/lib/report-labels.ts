@@ -68,5 +68,5 @@ export function filtersLabel(filters: FilterInput): string {
 }
 
 export function reportTitle(report: ReportDto): string {
-  return `Rapport CENTURION — ${report.plan.name}`;
+  return `Rapport BLASON — ${report.plan.name}`;
 }

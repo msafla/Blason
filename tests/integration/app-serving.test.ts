@@ -12,7 +12,7 @@ import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 
-const HOST = '127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const apps: FastifyInstance[] = [];
@@ -25,14 +25,14 @@ afterEach(async () => {
 });
 
 async function makeApp(): Promise<FastifyInstance> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-serving-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-serving-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
   const webDistDir = join(raw, 'web');
   mkdirSync(webDistDir);
-  writeFileSync(join(webDistDir, 'index.html'), '<!doctype html><title>CENTURION</title>');
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  writeFileSync(join(webDistDir, 'index.html'), '<!doctype html><title>BLASON</title>');
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   const runtime = new Runtime(
     loadConfig({}, { dataDir, webDistDir }),
     fixedClock(CLOCK),

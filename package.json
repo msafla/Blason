@@ -1,5 +1,5 @@
 {
-  "name": "centurion",
+  "name": "blason",
   "version": "1.2.0",
   "private": true,
   "description": "Local-first, single-user annual cyber/IT control tracking app with a read-only-by-default MCP adapter",
@@ -15,7 +15,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/msafla/centurion.git"
+    "url": "git+https://github.com/msafla/blason.git"
   },
   "type": "module",
   "engines": {

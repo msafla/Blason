@@ -44,74 +44,74 @@ jobs:
         with:
           persist-credentials: false
       - name: Build image
-        run: docker build -t centurion:ci .
+        run: docker build -t blason:ci .
       - name: Trivy scan (blocking on fixable HIGH/CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: centurion:ci
+          image-ref: blason:ci
           scanners: vuln,secret
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
       - name: Refuses a public URL without authentication
         run: |
-          if docker run --rm -e CENTURION_PUBLIC_URL=https://grc.example.com centurion:ci; then
+          if docker run --rm -e BLASON_PUBLIC_URL=https://grc.example.com blason:ci; then
             echo "the image started exposed without authentication" >&2
             exit 1
           fi
       - name: Run hardened container
         run: |
-          docker run -d --name centurion \
+          docker run -d --name blason \
             --read-only --tmpfs /tmp:size=64m \
             --cap-drop ALL --security-opt no-new-privileges:true \
-            --pids-limit 128 -p 127.0.0.1:4317:4317 \
-            -v centurion-data:/data centurion:ci
+            --pids-limit 128 -p 127.0.0.1:4327:4327 \
+            -v blason-data:/data blason:ci
       - name: Wait for /health (max 60s)
         run: |
           for _ in $(seq 1 60); do
-            if curl -fsS -H 'Host: 127.0.0.1:4317' http://127.0.0.1:4317/health; then
+            if curl -fsS -H 'Host: 127.0.0.1:4327' http://127.0.0.1:4327/health; then
               exit 0
             fi
             sleep 1
           done
-          docker logs centurion
+          docker logs blason
           exit 1
       - name: Verify non-root user
-        run: test "$(docker inspect -f '{{.Config.User}}' centurion:ci)" = "65532:65532"
+        run: test "$(docker inspect -f '{{.Config.User}}' blason:ci)" = "65532:65532"
       - name: Wait for healthcheck healthy (max 90s)
         run: |
           for _ in $(seq 1 90); do
-            status="$(docker inspect -f '{{.State.Health.Status}}' centurion)"
+            status="$(docker inspect -f '{{.State.Health.Status}}' blason)"
             if [ "$status" = "healthy" ]; then
               exit 0
             fi
             sleep 1
           done
-          docker logs centurion
+          docker logs blason
           exit 1
       - name: MCP stdio handshake
         run: |
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"ci","version":"0.0.0"}}}' \
-            | timeout 20 docker exec -i centurion /nodejs/bin/node dist/mcp/server.js \
+            | timeout 20 docker exec -i blason /nodejs/bin/node dist/mcp/server.js \
             | grep -q '"result"'
       - name: MCP Code Mode call
         run: |
           {
             printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"ci","version":"0.0.0"}}}'
             printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-            printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute","arguments":{"code":"return (await centurion.list_plans({})).total;"}}}'
+            printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute","arguments":{"code":"return (await blason.list_plans({})).total;"}}}'
             sleep 10
-          } | timeout 30 docker exec -i centurion /nodejs/bin/node dist/mcp/server.js \
+          } | timeout 30 docker exec -i blason /nodejs/bin/node dist/mcp/server.js \
             | grep -q '\\"status\\":\\"ok\\"'
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: centurion:ci
+          image-ref: blason:ci
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'
       - name: Logs and cleanup
         if: always()
         run: |
-          docker logs centurion || true
-          docker rm -f centurion || true
+          docker logs blason || true
+          docker rm -f blason || true

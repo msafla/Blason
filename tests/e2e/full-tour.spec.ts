@@ -5,8 +5,8 @@ import { expect, type Page, test } from '@playwright/test';
 test.describe.configure({ mode: 'serial' });
 
 const API_HEADERS = {
-  origin: 'http://127.0.0.1:4317',
-  'x-centurion-request': '1',
+  origin: 'http://127.0.0.1:4327',
+  'x-blason-request': '1',
 };
 
 type PlanDto = { id: string; year: number; name: string; perimeter: string };
@@ -208,5 +208,5 @@ test('every UI feature works end to end', async ({ page }) => {
   expect(plans.items.some((entry) => entry.year === latest.year + 1)).toBe(true);
 
   // Aucune requête de l'interface n'a échoué côté API sur ce parcours.
-  expect(API_HEADERS.origin).toBe('http://127.0.0.1:4317');
+  expect(API_HEADERS.origin).toBe('http://127.0.0.1:4327');
 });

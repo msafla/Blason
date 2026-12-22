@@ -12,8 +12,8 @@ import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const apps: FastifyInstance[] = [];
@@ -34,11 +34,11 @@ afterEach(async () => {
 });
 
 async function makeApp(): Promise<{ app: FastifyInstance; runtime: Runtime }> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-import-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-import-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   const runtime = new Runtime(
     loadConfig({}, { dataDir }),
     fixedClock(CLOCK),
@@ -58,14 +58,14 @@ function jsonHeaders(extra: Record<string, string> = {}): Record<string, string>
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
     ...extra,
   };
 }
 
 function multipart(csv: string): { headers: Record<string, string>; payload: Buffer } {
-  const boundary = '----centurionboundary';
+  const boundary = '----blasonboundary';
   const body = Buffer.concat([
     Buffer.from(
       `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="controls.csv"\r\nContent-Type: text/csv\r\n\r\n`,
@@ -77,7 +77,7 @@ function multipart(csv: string): { headers: Record<string, string>; payload: Buf
     headers: {
       host: HOST,
       origin: ORIGIN,
-      'x-centurion-request': '1',
+      'x-blason-request': '1',
       'content-type': `multipart/form-data; boundary=${boundary}`,
     },
     payload: body,

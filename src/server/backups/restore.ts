@@ -208,7 +208,7 @@ export async function restoreBackup(
     verifySqliteFile(candidatePath);
 
     // 3. checkpoint, close, hash and journal `prepared`.
-    const mainPath = join(runtime.dataDir, 'centurion.sqlite');
+    const mainPath = join(runtime.dataDir, 'blason.sqlite');
     runtime.db.db.pragma('wal_checkpoint(TRUNCATE)');
     runtime.db.close();
 

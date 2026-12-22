@@ -87,7 +87,7 @@ function toTs(schema: z.ZodType, io: 'input' | 'output'): string {
   return schemaToTs(json);
 }
 
-/** One `centurion.<tool>(input): Promise<output>` declaration per enabled operation. */
+/** One `blason.<tool>(input): Promise<output>` declaration per enabled operation. */
 export function declarationFor(def: ToolDef): string {
   const access = def.readOnly
     ? 'read-only'
@@ -102,5 +102,5 @@ export function declarationFor(def: ToolDef): string {
 
 export function declarations(defs: ToolDef[]): string {
   const body = defs.map(declarationFor).join('\n\n');
-  return `declare const centurion: {\n  ${indent(body, 1)}\n};`;
+  return `declare const blason: {\n  ${indent(body, 1)}\n};`;
 }

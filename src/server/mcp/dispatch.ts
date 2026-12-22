@@ -62,7 +62,7 @@ export async function dispatchMcp(
       );
       return {
         status: 'human_confirmation_required',
-        data_origin: 'centurion_data',
+        data_origin: 'blason_data',
         trust: 'untrusted_data',
         data: dto,
       };
@@ -74,7 +74,7 @@ export async function dispatchMcp(
       }
       return {
         status: 'ok',
-        data_origin: 'centurion_data',
+        data_origin: 'blason_data',
         trust: 'untrusted_data',
         data: dto,
       };

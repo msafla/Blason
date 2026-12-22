@@ -10,7 +10,7 @@ describe('Code Mode sandbox', () => {
   it('runs async code against the host API and returns the value and logs', async () => {
     const seen: unknown[] = [];
     const result = await runSandboxed(
-      `const page = await centurion.list_plans({ page: 1 });
+      `const page = await blason.list_plans({ page: 1 });
        console.log('plans', page.items.length);
        return page.items.map((plan) => plan.name);`,
       ['list_plans'],
@@ -31,7 +31,7 @@ describe('Code Mode sandbox', () => {
 
   it('gives the code no ambient capability', async () => {
     const result = await runSandboxed(
-      `return [typeof require, typeof process, typeof fetch, typeof setTimeout, typeof globalThis.__dirname, Object.keys(centurion)];`,
+      `return [typeof require, typeof process, typeof fetch, typeof setTimeout, typeof globalThis.__dirname, Object.keys(blason)];`,
       ['get_plan'],
       async () => null,
       fast,
@@ -44,24 +44,24 @@ describe('Code Mode sandbox', () => {
 
   it('exposes host errors as catchable codes only', async () => {
     const result = await runSandboxed(
-      `try { await centurion.get_plan({ plan_id: 'x' }); } catch (error) { return [error.name, error.message]; }`,
+      `try { await blason.get_plan({ plan_id: 'x' }); } catch (error) { return [error.name, error.message]; }`,
       ['get_plan'],
       async () => {
         throw new SandboxError('not_found');
       },
       fast,
     );
-    expect(result).toMatchObject({ ok: true, value: ['CenturionError', 'not_found'] });
+    expect(result).toMatchObject({ ok: true, value: ['BlasonError', 'not_found'] });
 
     const leaked = await runSandboxed(
-      `await centurion.get_plan({});`,
+      `await blason.get_plan({});`,
       ['get_plan'],
       async () => {
-        throw new Error('/secret/path/centurion.sqlite');
+        throw new Error('/secret/path/blason.sqlite');
       },
       fast,
     );
-    expect(leaked).toMatchObject({ ok: false, error: 'CenturionError: request_failed' });
+    expect(leaked).toMatchObject({ ok: false, error: 'BlasonError: request_failed' });
   });
 
   it('stops infinite loops, runaway calls, memory bombs and oversized results', async () => {
@@ -77,12 +77,12 @@ describe('Code Mode sandbox', () => {
     ).toMatchObject({ ok: false, error: 'timeout' });
 
     const calls = await runSandboxed(
-      `for (let i = 0; i < 100; i++) await centurion.list_plans({});`,
+      `for (let i = 0; i < 100; i++) await blason.list_plans({});`,
       ['list_plans'],
       async () => ({ items: [] }),
       fast,
     );
-    expect(calls).toMatchObject({ ok: false, error: 'CenturionError: too_many_calls' });
+    expect(calls).toMatchObject({ ok: false, error: 'BlasonError: too_many_calls' });
     expect(calls.calls).toBe(DEFAULT_LIMITS.maxHostCalls + 1);
 
     const memory = await runSandboxed(
@@ -115,7 +115,7 @@ describe('Code Mode sandbox', () => {
 describe('Code Mode declarations', () => {
   it('describes exactly the operations allowed by the policy as TypeScript', () => {
     const readOnly = declarations(toolCatalog(defaultMcpPolicy()));
-    expect(readOnly).toContain('declare const centurion: {');
+    expect(readOnly).toContain('declare const blason: {');
     expect(readOnly).toContain('list_plans(input: {');
     expect(readOnly).toContain('plan_id: string /* uuid */;');
     expect(readOnly).toContain('page_size?: number;');

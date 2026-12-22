@@ -13,7 +13,7 @@ export type Provider = {
 };
 
 const LOGIN_ERRORS: Record<string, string> = {
-  no_role: "Ce compte n'a pas de rôle dans CENTURION. Demandez l'accès à un administrateur.",
+  no_role: "Ce compte n'a pas de rôle dans BLASON. Demandez l'accès à un administrateur.",
   invalid_credentials: 'La connexion a échoué ou a expiré. Réessayez.',
   account_disabled: 'Ce compte est désactivé.',
   login_failed: 'La connexion a échoué. Réessayez.',
@@ -67,7 +67,7 @@ export function Login({
       <main id="contenu" className="glass w-full max-w-sm space-y-6 rounded-2xl border p-8">
         <div className="flex items-center gap-2.5 text-[var(--color-brand-primary)]">
           <BrandMark className="h-8 w-8" />
-          <h1 className="text-xl font-semibold tracking-tight">CENTURION</h1>
+          <h1 className="text-xl font-semibold tracking-tight">BLASON</h1>
         </div>
         <p className="text-sm text-[var(--color-text-secondary)]">
           Connectez-vous pour accéder au plan de contrôle.

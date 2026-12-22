@@ -28,21 +28,21 @@ RUN mkdir -p /data/app && chown 65532:65532 /data /data/app
 # build stage). No shell, no package manager, non-root user 65532.
 # The Node binary lives at /nodejs/bin/node in distroless nodejs images.
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6 AS runtime
-LABEL org.opencontainers.image.source="https://github.com/msafla/centurion" \
+LABEL org.opencontainers.image.source="https://github.com/msafla/blason" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.title="CENTURION" \
+      org.opencontainers.image.title="BLASON" \
       org.opencontainers.image.description="Plan de contrôle GRC annuel, auto-hébergé"
 WORKDIR /app
 ENV NODE_ENV=production \
-    CENTURION_DATA_DIR=/data/app \
-    CENTURION_LISTEN_HOST=0.0.0.0
+    BLASON_DATA_DIR=/data/app \
+    BLASON_LISTEN_HOST=0.0.0.0
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/scripts/healthcheck.mjs ./scripts/healthcheck.mjs
 COPY --from=build --chown=65532:65532 /data /data
 USER 65532:65532
-EXPOSE 4317
+EXPOSE 4327
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/nodejs/bin/node", "/app/scripts/healthcheck.mjs"]

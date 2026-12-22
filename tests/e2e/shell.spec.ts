@@ -6,7 +6,7 @@ test('production shell renders locally and a dialog manages focus', async ({ pag
 
   page.on('request', (request) => {
     const url = request.url();
-    if (!url.startsWith('http://127.0.0.1:4317') && !url.startsWith('data:')) {
+    if (!url.startsWith('http://127.0.0.1:4327') && !url.startsWith('data:')) {
       externalRequests.push(url);
     }
   });

@@ -11,7 +11,7 @@ import {
 
 const dirs: string[] = [];
 function temp(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'centurion-paths-'));
+  const dir = mkdtempSync(join(tmpdir(), 'blason-paths-'));
   dirs.push(dir);
   return dir;
 }

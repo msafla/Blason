@@ -1,6 +1,6 @@
-# CENTURION — notice d'utilisation de l'API
+# BLASON — notice d'utilisation de l'API
 
-CENTURION expose une API HTTP JSON locale : c'est elle qu'utilise l'interface
+BLASON expose une API HTTP JSON locale : c'est elle qu'utilise l'interface
 web, et vous pouvez l'appeler depuis un script (curl, Python, PowerShell…) pour
 automatiser un import, alimenter un tableau de bord ou enregistrer des
 réalisations. Cette notice explique comment l'appeler ; la
@@ -18,13 +18,13 @@ permissions et approbation humaine.
   version majeure ; utilisez `/api/v1`. `GET /api/v1` décrit l'instance
   (`api_version`, `auth_mode`). Santé : `/health`.
 - **Deux modes d'accès** :
-  - **local** (défaut) : `http://127.0.0.1:4317`, sans connexion, depuis la
-    machine qui fait tourner CENTURION. La protection vise les pages web
+  - **local** (défaut) : `http://127.0.0.1:4327`, sans connexion, depuis la
+    machine qui fait tourner BLASON. La protection vise les pages web
     hostiles, pas les autres programmes du poste : tout programme local peut
     appeler l'API ;
   - **authentifié** (LDAP et/ou OIDC, voir [AUTH.md](AUTH.md)) : chaque appel
     porte une session navigateur ou un **jeton d'API**
-    (`Authorization: Bearer cent_…`). Les rôles lecteur, éditeur et
+    (`Authorization: Bearer blas_…`). Les rôles lecteur, éditeur et
     administrateur s'appliquent.
 - **Parité** : toute action de l'interface web passe par cette API. Un script
   peut donc tout faire, dans la limite de son rôle.
@@ -38,20 +38,20 @@ permissions et approbation humaine.
 
 | Requête | En-têtes |
 | --- | --- |
-| Toutes | `Host: 127.0.0.1:4317` (automatique si vous appelez `http://127.0.0.1:4317`), ou l'hôte de `CENTURION_PUBLIC_URL` |
+| Toutes | `Host: 127.0.0.1:4327` (automatique si vous appelez `http://127.0.0.1:4327`), ou l'hôte de `BLASON_PUBLIC_URL` |
 | Lecture (`GET`) | Rien d'autre |
-| Écriture (`POST`, `PUT`, `PATCH`, `DELETE` sous `/api`) | `Origin` (l'origine de l'instance), `X-Centurion-Request: 1`, et `Content-Type: application/json` ou `multipart/form-data` (sauf `DELETE`) |
+| Écriture (`POST`, `PUT`, `PATCH`, `DELETE` sous `/api`) | `Origin` (l'origine de l'instance), `X-Blason-Request: 1`, et `Content-Type: application/json` ou `multipart/form-data` (sauf `DELETE`) |
 
 Une requête portant `Sec-Fetch-Site: cross-site` ou une autre `Origin` est
 refusée (`403`). Ces règles empêchent un site web ouvert dans votre navigateur
-d'agir sur CENTURION.
+d'agir sur BLASON.
 
 **Jeton d'API (mode authentifié) :**
 
 | Requête | En-têtes |
 | --- | --- |
-| Toutes | `Authorization: Bearer cent_…` |
-| Écriture | en plus, `Content-Type` comme ci-dessus ; ni `Origin` ni `X-Centurion-Request` |
+| Toutes | `Authorization: Bearer blas_…` |
+| Écriture | en plus, `Content-Type` comme ci-dessus ; ni `Origin` ni `X-Blason-Request` |
 
 Un jeton invalide, expiré ou révoqué est refusé (`401 invalid_token`), même si
 un cookie de session valide l'accompagne.
@@ -59,11 +59,11 @@ un cookie de session valide l'accompagne.
 Raccourcis shell utilisés dans les exemples :
 
 ```bash
-API=http://127.0.0.1:4317/api/v1
-W=(-H 'Origin: http://127.0.0.1:4317' -H 'X-Centurion-Request: 1')
+API=http://127.0.0.1:4327/api/v1
+W=(-H 'Origin: http://127.0.0.1:4327' -H 'X-Blason-Request: 1')
 J=(-H 'Content-Type: application/json')
 # Mode authentifié : API=https://grc.example.com/api/v1
-#                    W=(-H "Authorization: Bearer $CENTURION_TOKEN")
+#                    W=(-H "Authorization: Bearer $BLASON_TOKEN")
 ```
 
 ## 3. Premier parcours complet
@@ -213,14 +213,14 @@ de validation par champ.
   et l'application est atomique.
 - Les modifications de planning passent par `schedule-preview` puis
   `schedule-apply` : l'aperçu donne l'effet exact avant de l'appliquer.
-- Ne pas exposer le port 4317 sur le réseau. Pour servir une équipe, activer
+- Ne pas exposer le port 4327 sur le réseau. Pour servir une équipe, activer
   l'authentification et passer par un reverse proxy HTTPS ([AUTH.md](AUTH.md)).
 - Scripts : un jeton par usage, portée minimale (`read` si le script ne fait que
   lire), durée courte ; le révoquer dès qu'il n'est plus utile.
 
 ## Référence des routes
 
-Base : `http://127.0.0.1:4317/api/v1` (ou `CENTURION_PUBLIC_URL/api/v1`).
+Base : `http://127.0.0.1:4327/api/v1` (ou `BLASON_PUBLIC_URL/api/v1`).
 Les chemins ci-dessous sont écrits `/api/...` : préfixez-les par `/api/v1`
 (`/api/plans` devient `/api/v1/plans`). Mutations : en-têtes de la
 [section 2](#2-en-têtes-obligatoires). Rôle minimal en mode authentifié :

@@ -7,7 +7,7 @@ Seule la lignée 1.0.x reçoit des correctifs de sécurité.
 ## Signaler une vulnérabilité
 
 Merci de ne pas ouvrir d'issue publique. Utilisez le *Private Vulnerability
-Reporting* de GitHub : onglet **Security** du dépôt `msafla/centurion`, puis
+Reporting* de GitHub : onglet **Security** du dépôt `msafla/blason`, puis
 « Report a vulnerability ».
 
 ## Modèle de menace (rappel)
@@ -18,7 +18,7 @@ Reporting* de GitHub : onglet **Security** du dépôt `msafla/centurion`, puis
 - Exposition à une équipe : authentification LDAP ou OIDC obligatoire, HTTPS
   obligatoire (le serveur refuse de démarrer sinon), trois rôles, jetons d'API
   hachés, à portée limitée, expirants et révocables. Détails :
-  [docs/AUTH.md](docs/AUTH.md#8-sécurité--ce-que-fait-centurion).
+  [docs/AUTH.md](docs/AUTH.md#8-sécurité--ce-que-fait-blason).
 - Image publiée sur GHCR signée avec cosign (sans clé), avec SBOM et
   provenance SLSA ; publication bloquée si Trivy trouve une vulnérabilité
   HIGH ou CRITICAL corrigeable.

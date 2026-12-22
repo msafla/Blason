@@ -23,16 +23,16 @@ import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const LDAP_ENV = {
-  CENTURION_AUTH_PROVIDERS: 'ldap',
-  CENTURION_LDAP_URL: 'ldap://directory.test',
-  CENTURION_LDAP_ALLOW_PLAINTEXT: '1',
-  CENTURION_LDAP_USER_BASE_DN: 'ou=people,dc=test',
-  CENTURION_LDAP_ADMIN_GROUPS: 'cn=admins,ou=groups,dc=test',
+  BLASON_AUTH_PROVIDERS: 'ldap',
+  BLASON_LDAP_URL: 'ldap://directory.test',
+  BLASON_LDAP_ALLOW_PLAINTEXT: '1',
+  BLASON_LDAP_USER_BASE_DN: 'ou=people,dc=test',
+  BLASON_LDAP_ADMIN_GROUPS: 'cn=admins,ou=groups,dc=test',
 };
 
 const PEOPLE: Record<string, { password: string; role: 'viewer' | 'editor' | 'admin' | null }> = {
@@ -67,11 +67,11 @@ async function makeApp(
   env: Record<string, string> = LDAP_ENV,
   services?: Partial<AuthServices>,
 ): Promise<{ app: FastifyInstance; store: AuthStore }> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-auth-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-auth-'));
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
-  const config = loadConfig(env, { dataDir, webDistDir: '/nonexistent-centurion-web' });
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
+  const config = loadConfig(env, { dataDir, webDistDir: '/nonexistent-blason-web' });
   const runtime = new Runtime(
     config,
     fixedClock(CLOCK),
@@ -98,7 +98,7 @@ async function makeApp(
 const browser = (extra: Record<string, string> = {}) => ({
   host: HOST,
   origin: ORIGIN,
-  'x-centurion-request': '1',
+  'x-blason-request': '1',
   'content-type': 'application/json',
   ...extra,
 });
@@ -108,9 +108,9 @@ function code(res: LightMyRequestResponse): string | undefined {
 }
 
 function sessionCookie(res: LightMyRequestResponse): string {
-  const found = res.cookies.find((entry) => entry.name === 'centurion_session');
+  const found = res.cookies.find((entry) => entry.name === 'blason_session');
   if (!found) throw new Error(`no session cookie (status ${res.statusCode}: ${res.body})`);
-  return `centurion_session=${found.value}`;
+  return `blason_session=${found.value}`;
 }
 
 async function login(app: FastifyInstance, username: string): Promise<string> {
@@ -121,7 +121,7 @@ async function login(app: FastifyInstance, username: string): Promise<string> {
     payload: { username, password: PEOPLE[username]?.password },
   });
   expect(res.statusCode).toBe(200);
-  const cookie = res.cookies.find((entry) => entry.name === 'centurion_session');
+  const cookie = res.cookies.find((entry) => entry.name === 'blason_session');
   expect(cookie?.httpOnly).toBe(true);
   expect(cookie?.sameSite).toBe('Lax');
   return sessionCookie(res);
@@ -142,43 +142,43 @@ const PLAN = { year: 2028, name: 'Plan 2028', perimeter: '' };
 
 describe('configuration safety', () => {
   it('refuses to expose an instance without authentication or HTTPS', () => {
-    expect(() => loadConfig({ CENTURION_PUBLIC_URL: 'https://grc.example.com' })).toThrow(
+    expect(() => loadConfig({ BLASON_PUBLIC_URL: 'https://grc.example.com' })).toThrow(
       /without authentication/,
     );
     expect(() =>
-      loadConfig({ ...LDAP_ENV, CENTURION_PUBLIC_URL: 'http://grc.example.com' }),
+      loadConfig({ ...LDAP_ENV, BLASON_PUBLIC_URL: 'http://grc.example.com' }),
     ).toThrow(/https/);
-    const config = loadConfig({ ...LDAP_ENV, CENTURION_PUBLIC_URL: 'https://grc.example.com' });
+    const config = loadConfig({ ...LDAP_ENV, BLASON_PUBLIC_URL: 'https://grc.example.com' });
     expect(config.allowedHosts).toContain('grc.example.com');
     expect(config.allowedOrigins).toContain('https://grc.example.com');
     expect(config.secureCookies).toBe(true);
   });
 
   it('refuses clear-text LDAP unless explicitly allowed', () => {
-    const { CENTURION_LDAP_ALLOW_PLAINTEXT: _, ...plain } = LDAP_ENV;
+    const { BLASON_LDAP_ALLOW_PLAINTEXT: _, ...plain } = LDAP_ENV;
     expect(() => loadAuthConfig(plain)).toThrow(/clear text/);
-    expect(loadAuthConfig({ ...plain, CENTURION_LDAP_STARTTLS: '1' }).ldap?.startTls).toBe(true);
-    expect(loadAuthConfig({ ...plain, CENTURION_LDAP_URL: 'ldaps://d.test' }).ldap).not.toBeNull();
+    expect(loadAuthConfig({ ...plain, BLASON_LDAP_STARTTLS: '1' }).ldap?.startTls).toBe(true);
+    expect(loadAuthConfig({ ...plain, BLASON_LDAP_URL: 'ldaps://d.test' }).ldap).not.toBeNull();
   });
 
   it('requires a role mapping for each provider', () => {
-    expect(() => loadAuthConfig({ ...LDAP_ENV, CENTURION_LDAP_ADMIN_GROUPS: '' })).toThrow(
+    expect(() => loadAuthConfig({ ...LDAP_ENV, BLASON_LDAP_ADMIN_GROUPS: '' })).toThrow(
       /at least one/,
     );
     const oidc = {
-      CENTURION_AUTH_PROVIDERS: 'oidc',
-      CENTURION_OIDC_ISSUER: 'https://accounts.google.com',
-      CENTURION_OIDC_CLIENT_ID: 'id',
-      CENTURION_OIDC_CLIENT_SECRET: 'secret',
+      BLASON_AUTH_PROVIDERS: 'oidc',
+      BLASON_OIDC_ISSUER: 'https://accounts.google.com',
+      BLASON_OIDC_CLIENT_ID: 'id',
+      BLASON_OIDC_CLIENT_SECRET: 'secret',
     };
-    expect(() => loadAuthConfig(oidc)).toThrow(/CENTURION_OIDC_ADMIN_EMAILS/);
-    expect(() => loadAuthConfig({ ...oidc, CENTURION_OIDC_DEFAULT_ROLE: 'viewer' })).toThrow(
+    expect(() => loadAuthConfig(oidc)).toThrow(/BLASON_OIDC_ADMIN_EMAILS/);
+    expect(() => loadAuthConfig({ ...oidc, BLASON_OIDC_DEFAULT_ROLE: 'viewer' })).toThrow(
       /ALLOWED_DOMAINS/,
     );
-    const ok = loadAuthConfig({ ...oidc, CENTURION_OIDC_ADMIN_EMAILS: 'Boss@Example.com' });
+    const ok = loadAuthConfig({ ...oidc, BLASON_OIDC_ADMIN_EMAILS: 'Boss@Example.com' });
     expect(ok.oidc?.label).toBe('Google');
     expect(ok.oidc?.roleEmails.admin).toEqual(['boss@example.com']);
-    expect(() => loadAuthConfig({ CENTURION_AUTH_PROVIDERS: 'saml' })).toThrow(/unknown/);
+    expect(() => loadAuthConfig({ BLASON_AUTH_PROVIDERS: 'saml' })).toThrow(/unknown/);
   });
 
   it('maps groups and e-mails to the highest role', () => {
@@ -196,13 +196,13 @@ describe('configuration safety', () => {
     expect(escapeFilterValue('*)(uid=*')).toBe('\\2a\\29\\28uid=\\2a');
 
     const oidc = loadAuthConfig({
-      CENTURION_AUTH_PROVIDERS: 'oidc',
-      CENTURION_OIDC_ISSUER: 'https://accounts.google.com',
-      CENTURION_OIDC_CLIENT_ID: 'id',
-      CENTURION_OIDC_CLIENT_SECRET: 'secret',
-      CENTURION_OIDC_ADMIN_EMAILS: 'boss@corp.test',
-      CENTURION_OIDC_ALLOWED_DOMAINS: 'corp.test',
-      CENTURION_OIDC_DEFAULT_ROLE: 'viewer',
+      BLASON_AUTH_PROVIDERS: 'oidc',
+      BLASON_OIDC_ISSUER: 'https://accounts.google.com',
+      BLASON_OIDC_CLIENT_ID: 'id',
+      BLASON_OIDC_CLIENT_SECRET: 'secret',
+      BLASON_OIDC_ADMIN_EMAILS: 'boss@corp.test',
+      BLASON_OIDC_ALLOWED_DOMAINS: 'corp.test',
+      BLASON_OIDC_DEFAULT_ROLE: 'viewer',
     }).oidc;
     if (!oidc) throw new Error('oidc config');
     expect(roleForEmail('BOSS@corp.test', oidc)).toBe('admin');
@@ -457,7 +457,7 @@ describe('API tokens', () => {
     const eve = await login(app, 'eve');
     const read = await createToken(app, eve, 'read');
     const write = await createToken(app, eve, 'write');
-    expect(read).toMatch(/^cent_/);
+    expect(read).toMatch(/^blas_/);
 
     const script = (token: string) => ({ host: HOST, authorization: `Bearer ${token}` });
     expect((await app.inject({ url: '/api/v1/plans', headers: script(read) })).statusCode).toBe(
@@ -470,7 +470,7 @@ describe('API tokens', () => {
       payload: PLAN,
     });
     expect(code(readWrite)).toBe('insufficient_role');
-    // No Origin nor X-Centurion-Request: a token is not an ambient credential.
+    // No Origin nor X-Blason-Request: a token is not an ambient credential.
     const writeOk = await app.inject({
       method: 'POST',
       url: '/api/v1/plans',
@@ -510,7 +510,7 @@ describe('API tokens', () => {
     const revoke = await app.inject({
       method: 'DELETE',
       url: `/api/v1/auth/tokens/${listed[0]?.id}`,
-      headers: { host: HOST, origin: ORIGIN, 'x-centurion-request': '1', cookie: eve },
+      headers: { host: HOST, origin: ORIGIN, 'x-blason-request': '1', cookie: eve },
     });
     expect(revoke.statusCode).toBe(200);
     const after = await app.inject({
@@ -522,7 +522,7 @@ describe('API tokens', () => {
     // A bad token is refused even when a valid session cookie rides along.
     const mixed = await app.inject({
       url: '/api/v1/plans',
-      headers: { host: HOST, cookie: eve, authorization: 'Bearer cent_bogus' },
+      headers: { host: HOST, cookie: eve, authorization: 'Bearer blas_bogus' },
     });
     expect(mixed.statusCode).toBe(401);
   });
@@ -566,12 +566,12 @@ describe('OIDC login', () => {
 
   function oidcEnv(): Record<string, string> {
     return {
-      CENTURION_AUTH_PROVIDERS: 'oidc',
-      CENTURION_OIDC_ISSUER: issuerUrl,
-      CENTURION_OIDC_ALLOW_INSECURE_ISSUER: '1',
-      CENTURION_OIDC_CLIENT_ID: 'centurion',
-      CENTURION_OIDC_CLIENT_SECRET: 'secret',
-      CENTURION_OIDC_ADMIN_EMAILS: 'boss@corp.test',
+      BLASON_AUTH_PROVIDERS: 'oidc',
+      BLASON_OIDC_ISSUER: issuerUrl,
+      BLASON_OIDC_ALLOW_INSECURE_ISSUER: '1',
+      BLASON_OIDC_CLIENT_ID: 'blason',
+      BLASON_OIDC_CLIENT_SECRET: 'secret',
+      BLASON_OIDC_ADMIN_EMAILS: 'boss@corp.test',
     };
   }
 
@@ -581,7 +581,7 @@ describe('OIDC login', () => {
     const authorize = new URL(String(start.headers.location));
     expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
     expect(authorize.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/v1/auth/oidc/callback`);
-    const tx = start.cookies.find((entry) => entry.name === 'centurion_oidc');
+    const tx = start.cookies.find((entry) => entry.name === 'blason_oidc');
     const consent = await fetch(authorize, { redirect: 'manual' });
     const back = new URL(String(consent.headers.get('location')));
     return app.inject({
@@ -589,7 +589,7 @@ describe('OIDC login', () => {
       headers: {
         host: HOST,
         'sec-fetch-site': 'cross-site',
-        cookie: `centurion_oidc=${tx?.value}`,
+        cookie: `blason_oidc=${tx?.value}`,
       },
     });
   }
@@ -617,7 +617,7 @@ describe('OIDC login', () => {
     email = 'intruder@corp.test';
     const stranger = await flow(app);
     expect(stranger.headers.location).toBe('/?login_error=no_role');
-    expect(stranger.cookies.some((entry) => entry.name === 'centurion_session')).toBe(false);
+    expect(stranger.cookies.some((entry) => entry.name === 'blason_session')).toBe(false);
 
     email = 'boss@corp.test';
     emailVerified = false;

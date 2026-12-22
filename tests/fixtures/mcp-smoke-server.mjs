@@ -3,7 +3,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 
 serveStdio(() => {
-  const server = new McpServer({ name: 'centurion-smoke', version: '1.0.0' });
+  const server = new McpServer({ name: 'blason-smoke', version: '1.0.0' });
   server.registerTool(
     'echo',
     {

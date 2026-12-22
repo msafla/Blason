@@ -7,8 +7,8 @@ import { fixedClock } from '../../src/server/clock';
 import { loadConfig } from '../../src/server/config';
 import { parseInput } from '../../src/server/http/errors';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const apps: FastifyInstance[] = [];
@@ -16,14 +16,14 @@ const apps: FastifyInstance[] = [];
 async function makeApp(): Promise<FastifyInstance> {
   const config = loadConfig(
     {},
-    { webDistDir: '/nonexistent-centurion-web', dataDir: '/tmp/centurion-t1' },
+    { webDistDir: '/nonexistent-blason-web', dataDir: '/tmp/blason-t1' },
   );
   const app = await buildApp({ config, clock: fixedClock(CLOCK) });
   app.post('/api/_probe', async (request) =>
     parseInput(z.object({ name: z.string().max(10) }).strict(), request.body),
   );
   app.get('/api/_boom', async () => {
-    throw new Error('boom at /mnt/c/Workspace/CENTURION/secret.ts');
+    throw new Error('boom at /mnt/c/Workspace/BLASON/secret.ts');
   });
   await app.ready();
   apps.push(app);
@@ -34,7 +34,7 @@ function mutationHeaders(extra: Record<string, string> = {}): Record<string, str
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
     ...extra,
   };
@@ -60,7 +60,7 @@ describe('host boundary', () => {
     const res = await app.inject({
       method: 'GET',
       url: '/health',
-      headers: { host: 'evil.example:4317' },
+      headers: { host: 'evil.example:4327' },
     });
     expect(res.statusCode).toBe(403);
   });
@@ -72,7 +72,7 @@ describe('browser mutation guards', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/_probe',
-      headers: { host: HOST, 'x-centurion-request': '1', 'content-type': 'application/json' },
+      headers: { host: HOST, 'x-blason-request': '1', 'content-type': 'application/json' },
       payload: { name: 'ok' },
     });
     expect(res.statusCode).toBe(403);
@@ -96,7 +96,7 @@ describe('browser mutation guards', () => {
     expect(nullOrigin.statusCode).toBe(403);
   });
 
-  it('refuses a mutation without the X-Centurion-Request header', async () => {
+  it('refuses a mutation without the X-Blason-Request header', async () => {
     const app = await makeApp();
     const res = await app.inject({
       method: 'POST',
@@ -245,8 +245,8 @@ describe('loopback binding', () => {
     const config = loadConfig(
       {},
       {
-        webDistDir: '/nonexistent-centurion-web',
-        dataDir: '/tmp/centurion-t1',
+        webDistDir: '/nonexistent-blason-web',
+        dataDir: '/tmp/blason-t1',
         port,
         allowedHosts: [`127.0.0.1:${port}`],
       },

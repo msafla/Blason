@@ -29,7 +29,7 @@ function dispatch(
         headers: {
           'content-type': 'application/json',
           'content-length': Buffer.byteLength(payload),
-          'x-centurion-mcp-token': token,
+          'x-blason-mcp-token': token,
         },
       },
       (response) => {
@@ -52,14 +52,14 @@ function dispatch(
 test('an MCP write proposal changes nothing until approved in the UI', async ({ page, request }) => {
   const dataDir = newestDataDir();
   const token = readFileSync(join(dataDir, 'runtime', 'mcp-token'), 'utf8').trim();
-  const origin = 'http://127.0.0.1:4317';
+  const origin = 'http://127.0.0.1:4327';
 
   const plan = await request.post(`${origin}/api/plans`, {
     headers: {
       origin,
-      'x-centurion-request': '1',
+      'x-blason-request': '1',
       'content-type': 'application/json',
-      host: '127.0.0.1:4317',
+      host: '127.0.0.1:4327',
     },
     data: { year: 2031, name: 'Plan annuel 2031', perimeter: '' },
   });
@@ -68,9 +68,9 @@ test('an MCP write proposal changes nothing until approved in the UI', async ({ 
   const grant = await request.put(`${origin}/api/mcp-policy`, {
     headers: {
       origin,
-      'x-centurion-request': '1',
+      'x-blason-request': '1',
       'content-type': 'application/json',
-      host: '127.0.0.1:4317',
+      host: '127.0.0.1:4327',
     },
     data: { write_create_enabled: true },
   });

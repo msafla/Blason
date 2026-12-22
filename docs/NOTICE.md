@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source srcset="brand/centurion-logo-dark.svg" media="(prefers-color-scheme: dark)">
-    <img src="brand/centurion-logo.svg" alt="CENTURION" width="300">
+    <source srcset="brand/blason-logo-dark.svg" media="(prefers-color-scheme: dark)">
+    <img src="brand/blason-logo.svg" alt="BLASON" width="300">
   </picture>
 </p>
 
@@ -10,7 +10,7 @@
 > Version page web autonome : **[docs/notice.html](notice.html)** (mêmes contenus,
 > captures intégrées, ouvrable directement dans un navigateur).
 
-CENTURION est une application **locale**, mono-utilisateur par défaut, de suivi d'un plan
+BLASON est une application **locale**, mono-utilisateur par défaut, de suivi d'un plan
 annuel de contrôles cyber et IT. Elle enregistre les occurrences de l'année,
 les réalisations auditées, les justificatifs, les tendances d'un exercice à
 l'autre, et propose des exports, des sauvegardes — ainsi qu'un serveur MCP pour
@@ -18,7 +18,7 @@ interroger les données depuis un assistant IA. Pour une équipe, la connexion
 par annuaire LDAP ou par Google s'active par configuration, avec trois rôles
 (voir [section 4](#4-travailler-en-équipe--connexion-rôles-jetons)).
 
-> CENTURION est un outil de suivi et de traçabilité. Ses exemples ISO 27001 /
+> BLASON est un outil de suivi et de traçabilité. Ses exemples ISO 27001 /
 > ISAE 3402 / PCI DSS servent à illustrer le suivi ; ils ne constituent **ni
 > une évaluation de conformité, ni une opinion d'assurance**.
 
@@ -34,16 +34,16 @@ système de fichiers en lecture seule). Windows et macOS ne sont pas supportés
 nativement. Aucun accès réseau n'est requis au runtime.
 
 ```bash
-curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+curl -fsSLO https://github.com/msafla/blason/releases/latest/download/compose.yaml
 docker compose up -d
 ```
 
-Ouvrez <http://127.0.0.1:4317> dans votre navigateur. Le port n'est publié que
+Ouvrez <http://127.0.0.1:4327> dans votre navigateur. Le port n'est publié que
 sur `127.0.0.1` de l'hôte ; un seul processus peut accéder aux données (verrou
 d'instance).
 
 Le `compose.yaml` d'une release fixe l'image par son empreinte
-(`ghcr.io/msafla/centurion:x.y.z@sha256:…`, amd64 et arm64). L'image est signée :
+(`ghcr.io/msafla/blason:x.y.z@sha256:…`, amd64 et arm64). L'image est signée :
 les notes de chaque release donnent la commande `cosign verify` (cosign 3 ou
 plus récent).
 
@@ -51,8 +51,8 @@ Pour servir une équipe en HTTPS avec connexion : voir
 [section 4](#4-travailler-en-équipe--connexion-rôles-jetons) et
 [AUTH.md](AUTH.md).
 
-Les données vivent dans le volume Docker `centurion-data` monté sur `/data`
-(`CENTURION_DATA_DIR=/data/app` dans l'image ; le verrou d'instance
+Les données vivent dans le volume Docker `blason-data` monté sur `/data`
+(`BLASON_DATA_DIR=/data/app` dans l'image ; le verrou d'instance
 `/data/app.lock` est un frère du répertoire de données et doit rester dans le
 volume inscriptible).
 
@@ -262,10 +262,10 @@ confirmation : elle remplace les données actuelles (une sauvegarde
 
 ## 4. Travailler en équipe : connexion, rôles, jetons
 
-Par défaut, CENTURION s'utilise seul, sans connexion. Pour une équipe,
+Par défaut, BLASON s'utilise seul, sans connexion. Pour une équipe,
 l'administrateur active l'annuaire **LDAP** (OpenLDAP, Active Directory), la
 connexion **Google** (ou un autre fournisseur OpenID Connect), ou les deux, et
-publie CENTURION en HTTPS. Le tutoriel pas à pas est dans [AUTH.md](AUTH.md).
+publie BLASON en HTTPS. Le tutoriel pas à pas est dans [AUTH.md](AUTH.md).
 
 ![Page de connexion : annuaire LDAP et Google](auth/connexion.png)
 
@@ -306,7 +306,7 @@ l'action vient d'un script.
 
 Tout ce que fait l'interface se fait aussi depuis un assistant IA (Claude Code,
 Claude Desktop, Codex, Mistral Vibe, OpenCode, VS Code…) par le serveur **MCP
-en stdio** de CENTURION :
+en stdio** de BLASON :
 
 1. Démarrez le backend : `docker compose up -d`
 2. Dans la configuration MCP de votre hôte (ex. `.mcp.json`) :
@@ -314,10 +314,10 @@ en stdio** de CENTURION :
 ```json
 {
   "mcpServers": {
-    "centurion": {
+    "blason": {
       "type": "stdio",
       "command": "docker",
-      "args": ["exec", "-i", "centurion", "/nodejs/bin/node", "dist/mcp/server.js"]
+      "args": ["exec", "-i", "blason", "/nodejs/bin/node", "dist/mcp/server.js"]
     }
   }
 }
@@ -327,7 +327,7 @@ En développement (hors Docker, Linux + Node 24), le lanceur
 `scripts/mcp-stdio.sh` reste disponible (voir [`docs/MCP.md`](MCP.md)).
 
 `docker compose up -d` démarre l'application ; le serveur MCP, lui, est lancé
-**à la demande** par votre assistant (`docker exec -i centurion …`) et
+**à la demande** par votre assistant (`docker exec -i blason …`) et
 s'arrête avec sa session. Rien d'autre à démarrer.
 
 Le serveur fonctionne en **Code Mode**, par défaut et sans alternative : l'assistant reçoit deux outils,
@@ -354,7 +354,7 @@ transmises par cet hôte à son fournisseur de modèle.
 ## 6. Sécurité et limites
 
 - Par défaut, mono-utilisateur sans connexion ; l'app protège les requêtes du
-  navigateur (Origin, en-tête `X-Centurion-Request`, hôte) mais pas les autres
+  navigateur (Origin, en-tête `X-Blason-Request`, hôte) mais pas les autres
   processus du même poste.
 - En équipe : HTTPS et connexion obligatoires (le serveur refuse de démarrer
   sinon), rôles appliqués côté serveur, sessions et jetons stockés hachés.
@@ -379,7 +379,7 @@ Régénérer les captures de cette notice :
 
 ```bash
 npm run build && npm run demo:reset -- --confirm
-CENTURION_DEMO=1 CENTURION_DATA_DIR="$PWD/data/demo" npm run start &
+BLASON_DEMO=1 BLASON_DATA_DIR="$PWD/data/demo" npm run start &
 npm run capture                        # écrit docs/screenshots/*.png
 ```
 

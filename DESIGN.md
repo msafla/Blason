@@ -1,4 +1,4 @@
-# CENTURION — direction artistique
+# BLASON — direction artistique
 
 État : proposition pour revue.
 
@@ -29,7 +29,7 @@ mises en page aérées ; les ombres sont discrètes.
 
 ## Traduction proposée pour l'application
 
-| Token CENTURION | Valeur proposée | Usage |
+| Token BLASON | Valeur proposée | Usage |
 | --- | --- | --- |
 | `brand-primary` | `#451DC7` | Actions, liens, sélection, identité |
 | `brand-deep` | `#360058` | Bandeau de synthèse, couverture du rapport |
@@ -40,7 +40,7 @@ mises en page aérées ; les ombres sont discrètes.
 | `border` | `#E5E0F0` | Lignes des tableaux et séparateurs |
 | `text-secondary` | `#625B70` | Métadonnées |
 
-Les trois derniers tokens sont des ajouts proposés pour CENTURION.
+Les trois derniers tokens sont des ajouts proposés pour BLASON.
 Les statuts métier utilisent également des couleurs sémantiques accompagnées
 d'un libellé et d'une icône : la couleur seule ne transmet pas une information.
 Le vert vif est réservé aux accents et aux surfaces sombres ; les petits
@@ -48,12 +48,12 @@ libellés de réussite sur fond blanc utilisent un vert plus sombre.
 
 - Poppins 300 pour les titres, 400 pour le texte, 500/600 pour les actions.
 - Utiliser les composants shadcn/ui avec Tailwind CSS v4 pour l'interface,
-  puis configurer leurs variables sémantiques aux couleurs CENTURION ci-dessus.
+  puis configurer leurs variables sémantiques aux couleurs BLASON ci-dessus.
 - Reprendre un composant accessible shadcn avant d'écrire un composant maison ;
   garder les nouvelles dépendances d'interface au strict nécessaire.
 - Titres de page de 40 à 48 px sur ordinateur et 28 à 32 px sur mobile.
 - Texte et données de 14 à 16 px, chiffres avec alignement tabulaire si disponible.
-- Navigation supérieure blanche : CENTURION, Synthèse, Plan annuel,
+- Navigation supérieure blanche : BLASON, Synthèse, Plan annuel,
   Référentiels, Reporting ; import et profil accessibles depuis ce bandeau.
 - Accueil : titre ample, synthèse violette compacte et échéances directement
   visibles dans un tableau. Les chiffres correspondent à des données réelles.
@@ -104,4 +104,4 @@ rapprochement de référentiels et aperçu d'import.
 
 La police sera intégrée localement depuis une distribution Poppins avec sa
 [licence OFL](https://github.com/google/fonts/blob/main/ofl/poppins/OFL.txt).
-Les illustrations, le signe CENTURION et les contenus seront propres au projet.
+Les illustrations, le signe BLASON et les contenus seront propres au projet.

@@ -4,8 +4,8 @@ import { buildApp } from '../../src/server/app';
 import { fixedClock } from '../../src/server/clock';
 import { loadConfig } from '../../src/server/config';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const apps: FastifyInstance[] = [];
@@ -13,7 +13,7 @@ const apps: FastifyInstance[] = [];
 async function makeApp(): Promise<FastifyInstance> {
   const config = loadConfig(
     {},
-    { webDistDir: '/nonexistent-centurion-web', dataDir: '/tmp/centurion-sec-new' },
+    { webDistDir: '/nonexistent-blason-web', dataDir: '/tmp/blason-sec-new' },
   );
   const app = await buildApp({ config, clock: fixedClock(CLOCK) });
   await app.ready();
@@ -32,7 +32,7 @@ function mutationHeaders(extra: Record<string, string> = {}): Record<string, str
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
     ...extra,
   };
@@ -44,14 +44,14 @@ describe('guards on the new routes', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/clauses',
-      headers: { host: HOST, 'x-centurion-request': '1', 'content-type': 'application/json' },
+      headers: { host: HOST, 'x-blason-request': '1', 'content-type': 'application/json' },
       payload: { code: 'A.1', title: 'Clause' },
     });
     expect(res.statusCode).toBe(403);
     expect((res.json() as { error: { code: string } }).error.code).toBe('origin_required');
   });
 
-  it('refuses PUT control clauses without the X-Centurion-Request header', async () => {
+  it('refuses PUT control clauses without the X-Blason-Request header', async () => {
     const app = await makeApp();
     const res = await app.inject({
       method: 'PUT',
@@ -86,7 +86,7 @@ describe('guards on the new routes', () => {
       url: base,
       headers: {
         host: HOST,
-        'x-centurion-request': '1',
+        'x-blason-request': '1',
         'content-type': `multipart/form-data; boundary=${boundary}`,
       },
       payload: body,

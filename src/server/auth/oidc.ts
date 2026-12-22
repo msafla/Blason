@@ -116,7 +116,7 @@ export class OidcProvider {
       throw new LoginRejected('no_role', 'The provider did not return a verified e-mail');
     }
     const role = roleForEmail(email, this.config);
-    if (!role) throw new LoginRejected('no_role', 'No CENTURION role for this account');
+    if (!role) throw new LoginRejected('no_role', 'No BLASON role for this account');
     const name = typeof claims.name === 'string' && claims.name ? claims.name : email;
     return {
       subject: `oidc:${this.config.issuer}#${claims.sub}`,

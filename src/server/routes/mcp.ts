@@ -53,7 +53,7 @@ export function registerMcpRoutes(app: FastifyInstance, runtime: Runtime): void 
     if (!isLoopback(request.socket.remoteAddress)) {
       throw new AppError(403, 'not_loopback', 'The internal dispatch only accepts local calls');
     }
-    const token = request.headers['x-centurion-mcp-token'];
+    const token = request.headers['x-blason-mcp-token'];
     if (!runtime.mcpToken || typeof token !== 'string' || !sameSecret(token, runtime.mcpToken)) {
       throw new AppError(403, 'invalid_token', 'Invalid MCP token');
     }

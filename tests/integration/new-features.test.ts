@@ -13,8 +13,8 @@ import { Runtime } from '../../src/server/runtime';
 import { OperationGate } from '../../src/server/storage/operation-gate';
 import { canonicalDataDir, ensurePrivateDir } from '../../src/server/storage/paths';
 
-const HOST = '127.0.0.1:4317';
-const ORIGIN = 'http://127.0.0.1:4317';
+const HOST = '127.0.0.1:4327';
+const ORIGIN = 'http://127.0.0.1:4327';
 const CLOCK = '2028-04-15T10:00:00.000Z';
 
 const apps: FastifyInstance[] = [];
@@ -35,11 +35,11 @@ afterEach(async () => {
 });
 
 async function makeApp(): Promise<{ app: FastifyInstance; runtime: Runtime }> {
-  const raw = mkdtempSync(join(tmpdir(), 'centurion-new-'));
+  const raw = mkdtempSync(join(tmpdir(), 'blason-new-'));
   dirs.push(raw);
   const dataDir = canonicalDataDir(raw);
   ensurePrivateDir(dataDir);
-  const db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  const db = openDatabase(join(dataDir, 'blason.sqlite'));
   const runtime = new Runtime(
     loadConfig({}, { dataDir }),
     fixedClock(CLOCK),
@@ -59,7 +59,7 @@ function headers(extra: Record<string, string> = {}): Record<string, string> {
   return {
     host: HOST,
     origin: ORIGIN,
-    'x-centurion-request': '1',
+    'x-blason-request': '1',
     'content-type': 'application/json',
     ...extra,
   };
@@ -156,7 +156,7 @@ function multipartFile(
   mime: string,
   includeFile = true,
 ): { headers: Record<string, string>; payload: Buffer } {
-  const boundary = '----centurionboundary';
+  const boundary = '----blasonboundary';
   const parts: Buffer[] = [];
   if (includeFile) {
     parts.push(
@@ -176,7 +176,7 @@ function multipartFile(
     headers: {
       host: HOST,
       origin: ORIGIN,
-      'x-centurion-request': '1',
+      'x-blason-request': '1',
       'content-type': `multipart/form-data; boundary=${boundary}`,
     },
     payload: Buffer.concat(parts),
@@ -549,7 +549,7 @@ describe('evidence', () => {
     const del = await app.inject({
       method: 'DELETE',
       url: `/api/plans/${planId}/occurrences/${id}/evidence/${dto.id}`,
-      headers: { host: HOST, origin: ORIGIN, 'x-centurion-request': '1' },
+      headers: { host: HOST, origin: ORIGIN, 'x-blason-request': '1' },
     });
     expect(del.statusCode).toBe(204);
     const after = await app.inject({

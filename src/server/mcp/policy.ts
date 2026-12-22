@@ -9,7 +9,7 @@ import {
 import { AppError, parseInput } from '../http/errors';
 
 /**
- * Every business operation of CENTURION is reachable through MCP. Reads run
+ * Every business operation of BLASON is reachable through MCP. Reads run
  * directly; every write only creates a proposal that a human approves in the
  * UI. Administration (users, API tokens, backups and restore, MCP permissions,
  * approving proposals) is deliberately out of reach.

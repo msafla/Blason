@@ -105,13 +105,13 @@ describe('MCP projection', () => {
 
 describe('MCP backend client', () => {
   it('refuses a non-loopback backend origin', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'centurion-mcp-client-'));
+    const dir = mkdtempSync(join(tmpdir(), 'blason-mcp-client-'));
     try {
       mkdirSync(join(dir, 'runtime'), { recursive: true });
       writeFileSync(
         join(dir, 'runtime', 'backend.json'),
         JSON.stringify({
-          origin: 'http://evil.example:4317',
+          origin: 'http://evil.example:4327',
           epoch: 'e',
           mcp_write_enabled: false,
         }),

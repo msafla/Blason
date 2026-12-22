@@ -8,7 +8,7 @@ const browser = await chromium.launch();
 // SCALE=2 produces sharper images (for slides or social posts).
 const deviceScaleFactor = Number(process.env.SCALE ?? 1);
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor });
-const base = 'http://127.0.0.1:4317';
+const base = 'http://127.0.0.1:4327';
 
 async function shot(name, path, waitFor) {
   await page.goto(`${base}${path}`);
@@ -79,7 +79,7 @@ const call = (method, path, body) =>
     async ({ method, path, body }) => {
       const response = await fetch(path, {
         method,
-        headers: { 'content-type': 'application/json', 'x-centurion-request': '1' },
+        headers: { 'content-type': 'application/json', 'x-blason-request': '1' },
         body: JSON.stringify(body),
       });
       if (!response.ok)

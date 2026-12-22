@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centurionBrand, centurionPdfTheme } from '../../../src/server/reports/lib/pdf-themes/centurion';
+import { blasonBrand, blasonPdfTheme } from '../../../src/server/reports/lib/pdf-themes/blason';
 import {
   conformiteLabel,
   faitLabel,
@@ -10,25 +10,25 @@ import {
 } from '../../../src/server/reports/lib/report-labels';
 import type { OccurrenceDto } from '../../../src/shared/schemas';
 
-describe('CENTURION PDF theme', () => {
+describe('BLASON PDF theme', () => {
   it('carries the DESIGN.md brand tokens', () => {
-    expect(centurionBrand.primary).toBe('#451DC7');
-    expect(centurionBrand.deep).toBe('#360058');
-    expect(centurionBrand.accent).toBe('#04F06A');
-    expect(centurionBrand.ink).toBe('#111111');
-    expect(centurionBrand.surface).toBe('#FFFFFF');
-    expect(centurionBrand.border).toBe('#E5E0F0');
+    expect(blasonBrand.primary).toBe('#451DC7');
+    expect(blasonBrand.deep).toBe('#360058');
+    expect(blasonBrand.accent).toBe('#04F06A');
+    expect(blasonBrand.ink).toBe('#111111');
+    expect(blasonBrand.surface).toBe('#FFFFFF');
+    expect(blasonBrand.border).toBe('#E5E0F0');
   });
 
   it('maps the tokens onto the pdfcn theme with Poppins and A4 landscape', () => {
-    expect(centurionPdfTheme.colors.primary).toBe('#451DC7');
-    expect(centurionPdfTheme.colors.background).toBe('#FFFFFF');
-    expect(centurionPdfTheme.colors.foreground).toBe('#111111');
-    expect(centurionPdfTheme.colors.border).toBe('#E5E0F0');
-    expect(centurionPdfTheme.colors.accent).toBe('#04F06A');
-    expect(centurionPdfTheme.typography.body.fontFamily).toBe('Poppins');
-    expect(centurionPdfTheme.typography.heading.fontFamily).toBe('Poppins');
-    expect(centurionPdfTheme.page).toEqual({ size: 'A4', orientation: 'landscape' });
+    expect(blasonPdfTheme.colors.primary).toBe('#451DC7');
+    expect(blasonPdfTheme.colors.background).toBe('#FFFFFF');
+    expect(blasonPdfTheme.colors.foreground).toBe('#111111');
+    expect(blasonPdfTheme.colors.border).toBe('#E5E0F0');
+    expect(blasonPdfTheme.colors.accent).toBe('#04F06A');
+    expect(blasonPdfTheme.typography.body.fontFamily).toBe('Poppins');
+    expect(blasonPdfTheme.typography.heading.fontFamily).toBe('Poppins');
+    expect(blasonPdfTheme.page).toEqual({ size: 'A4', orientation: 'landscape' });
   });
 });
 

@@ -42,7 +42,7 @@ try {
   // Finish or roll back an interrupted restore before opening the database.
   recoverOnStartup(dataDir);
 
-  db = openDatabase(join(dataDir, 'centurion.sqlite'));
+  db = openDatabase(join(dataDir, 'blason.sqlite'));
   bootstrapPlanIfEmpty(db, clock);
   cleanupExpiredImports(db.db, dataDir, clock.nowUtc());
   cleanupExpiredArtifacts(dataDir, clock.nowUtc());

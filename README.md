@@ -1,21 +1,21 @@
-# <picture><source srcset="docs/brand/centurion-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="docs/brand/centurion-logo.svg" alt="CENTURION" width="320"></picture>
+# <picture><source srcset="docs/brand/blason-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="docs/brand/blason-logo.svg" alt="BLASON" width="320"></picture>
 
 **C**ontrôles, **É**chéances, **N**ormes, **T**raçabilité : **U**n **R**egistre **I**ndépendant, **O**uvert, **N**atif
 
 **C**ontrols, **E**vidence, **N**orms & **T**racking: a **U**nified **R**egister, **I**ndependent, **O**pen, **N**ative
 
-[![check](https://github.com/msafla/centurion/actions/workflows/check.yml/badge.svg)](https://github.com/msafla/centurion/actions/workflows/check.yml)
-[![release](https://img.shields.io/github/v/release/msafla/centurion)](https://github.com/msafla/centurion/releases)
+[![check](https://github.com/msafla/blason/actions/workflows/check.yml/badge.svg)](https://github.com/msafla/blason/actions/workflows/check.yml)
+[![release](https://img.shields.io/github/v/release/msafla/blason)](https://github.com/msafla/blason/releases)
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-CENTURION suit un plan annuel de contrôles cyber et IT, sur votre poste. Il
+BLASON suit un plan annuel de contrôles cyber et IT, sur votre poste. Il
 répond à trois questions simples : quels contrôles tombent cette année, lesquels
 ont été faits, et avec quelles preuves. Les données restent sur votre machine,
 sans compte, sans SaaS et sans télémétrie.
 
 ## English summary
 
-CENTURION is a local-first app for tracking an annual cyber/IT control plan:
+BLASON is a local-first app for tracking an annual cyber/IT control plan:
 recurring checks, audited completions, evidence, multi-year trends and CSV/PDF
 exports. It runs single-user in a hardened Docker container on your machine;
 teams can enable LDAP or OpenID Connect (Google) sign-in with viewer, editor
@@ -66,15 +66,15 @@ une évaluation de conformité ni une opinion d'assurance.
 Prérequis : Linux (amd64 ou arm64) et Docker.
 
 ```bash
-mkdir centurion && cd centurion
-curl -fsSLO https://github.com/msafla/centurion/releases/latest/download/compose.yaml
+mkdir blason && cd blason
+curl -fsSLO https://github.com/msafla/blason/releases/latest/download/compose.yaml
 docker compose up -d
 ```
 
-Ouvrez <http://127.0.0.1:4317>. L'application n'écoute que sur votre machine.
+Ouvrez <http://127.0.0.1:4327>. L'application n'écoute que sur votre machine.
 
 Le `compose.yaml` d'une release épingle l'image par son empreinte
-(`ghcr.io/msafla/centurion:x.y.z@sha256:…`). L'image est signée avec cosign et
+(`ghcr.io/msafla/blason:x.y.z@sha256:…`). L'image est signée avec cosign et
 accompagnée d'un SBOM et d'une provenance SLSA ; les notes de release donnent
 la commande de vérification (cosign 3 ou plus récent). Construire depuis les sources reste possible :
 `git clone` puis
@@ -87,8 +87,8 @@ Pour brancher un assistant IA (Claude Code, Claude Desktop, Codex, Mistral
 Vibe…), tutoriel complet dans [docs/MCP.md](docs/MCP.md) :
 
 ```bash
-claude mcp add --transport stdio centurion -- \
-  docker exec -i centurion /nodejs/bin/node dist/mcp/server.js
+claude mcp add --transport stdio blason -- \
+  docker exec -i blason /nodejs/bin/node dist/mcp/server.js
 ```
 
 **Attention** : les données lues par un assistant IA peuvent être transmises
@@ -120,7 +120,7 @@ par cet assistant à son fournisseur de modèle.
 - Projet maintenu par une seule personne, sans support garanti.
 
 Pour un outil GRC multi-utilisateur complet, des projets open source comme
-CISO Assistant (intuitem) ou eramba couvrent un périmètre plus large. CENTURION
+CISO Assistant (intuitem) ou eramba couvrent un périmètre plus large. BLASON
 se limite volontairement au plan annuel de contrôles et se lit en un
 après-midi : reprenez le code et adaptez-le si votre besoin est proche.
 

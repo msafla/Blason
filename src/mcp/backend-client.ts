@@ -39,7 +39,7 @@ function postJson(origin: string, token: string, body: unknown): Promise<HttpRes
         headers: {
           'content-type': 'application/json',
           'content-length': Buffer.byteLength(payload),
-          'x-centurion-mcp-token': token,
+          'x-blason-mcp-token': token,
         },
       },
       (response) => {
@@ -96,7 +96,7 @@ export class BackendClient {
     return data;
   }
 
-  /** Permissions chosen in the CENTURION UI. Read-only by default when unknown. */
+  /** Permissions chosen in the BLASON UI. Read-only by default when unknown. */
   policy(): McpPolicy {
     // Missing keys (a backend.json written before a permission existed) stay off.
     return { ...defaultMcpPolicy(), ...readBackendInfo(this.dataDir)?.policy };
