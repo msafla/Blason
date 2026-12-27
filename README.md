@@ -76,5 +76,8 @@ SBOM ; ses notes donnent la commande de vérification.
 ## Licence
 
 MIT ([`LICENSE`](LICENSE)). Police Poppins sous SIL Open Font License 1.1
-([`licences/Poppins-OFL.txt`](licences/Poppins-OFL.txt)). BLASON est dérivé de
+([`licences/Poppins-OFL.txt`](licences/Poppins-OFL.txt)).
+
+BLASON est construit avec la forge de
+[MS Security Consulting](https://ms-securityconsulting.fr), à partir du socle de
 CENTURION, sous la même licence.
