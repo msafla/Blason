@@ -88,7 +88,7 @@ export function App() {
 }
 
 function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
-  const { data: summary, reload } = useResource<SummaryDto>('/summary');
+  const { data: summary, error, reload } = useResource<SummaryDto>('/summary');
   const { pathname } = useLocation();
 
   // Counters follow the person from screen to screen.
@@ -124,21 +124,24 @@ function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
         className="mx-auto max-w-7xl space-y-6 px-4 py-6 outline-none sm:px-6"
       >
         <Banners />
-        <Routes>
-          <Route path="/" element={<Watch />} />
-          <Route path="/credentials" element={<Credentials />} />
-          <Route path="/credentials/new" element={<NewCredential />} />
-          <Route path="/credentials/:id" element={<Credential />} />
-          <Route path="/credentials/:id/rotate" element={<Rotate />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/teams" element={<TeamsPage />} />
-          <Route path="/alerts" element={<Alerts />} />
-          <Route path="/archives" element={<Archives />} />
-          <Route path="/import" element={<Import />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/settings/:section" element={<Settings />} />
-          <Route path="*" element={<Empty title="Cette page n’existe pas." />} />
-        </Routes>
+        {/* Forms take the day of the instance once, when they open: wait for it. */}
+        {summary || error ? (
+          <Routes>
+            <Route path="/" element={<Watch />} />
+            <Route path="/credentials" element={<Credentials />} />
+            <Route path="/credentials/new" element={<NewCredential />} />
+            <Route path="/credentials/:id" element={<Credential />} />
+            <Route path="/credentials/:id/rotate" element={<Rotate />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/teams" element={<TeamsPage />} />
+            <Route path="/alerts" element={<Alerts />} />
+            <Route path="/archives" element={<Archives />} />
+            <Route path="/import" element={<Import />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/:section" element={<Settings />} />
+            <Route path="*" element={<Empty title="Cette page n’existe pas." />} />
+          </Routes>
+        ) : null}
       </main>
     </SessionProvider>
   );

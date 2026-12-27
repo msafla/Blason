@@ -27,7 +27,7 @@ export function ensurePrivateFile(path: string): void {
 }
 
 export function openDatabase(path: string): DatabaseHandle {
-  ensurePrivateFile(path);
+  if (path !== ':memory:') ensurePrivateFile(path);
   const db = new Database(path);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
