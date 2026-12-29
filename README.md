@@ -1,6 +1,7 @@
-# <img src="public/favicon.svg" alt="" width="32"> BLASON
+# <picture><source srcset="docs/brand/blason-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="docs/brand/blason-logo.svg" alt="BLASON" width="320"></picture>
 
 [![check](https://github.com/msafla/blason/actions/workflows/check.yml/badge.svg)](https://github.com/msafla/blason/actions/workflows/check.yml)
+[![release](https://img.shields.io/github/v/release/msafla/Blason)](https://github.com/msafla/Blason/releases)
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 Une clé API qui expire coupe un service, et personne ne savait à qui elle était.
@@ -34,6 +35,12 @@ in French.
   50 changements à la fois ; vous approuvez ligne par ligne, dans le terminal où
   elle est lancée.
 - **Se vérifier** : huit contrôles au démarrage et à la demande.
+
+## Captures d'écran
+
+![Clés](docs/screenshots/cles.png)
+![Fiche d'une clé](docs/screenshots/fiche.png)
+![Approbations](docs/screenshots/approbations.png)
 
 ## Démarrer
 
